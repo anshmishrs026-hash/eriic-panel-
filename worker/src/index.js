@@ -158,8 +158,9 @@ function fckyouEnc(obj) {
 }
 function failResp(reason) {
   const n = nowSec();
-  const inner = { status: false, reason, token: "", rng: n, EXP: "", exp: 0, expiry: 0, time: n, timestamp: n, ts: n, code: 0, data: { token: "", rng: n, EXP: "", exp: 0, expiry: 0, time: n, timestamp: n, ts: n } };
-  return json({ status: false, token: "", reason, fckyou: fckyouEnc(inner) });
+  const data = { token: "", rng: n, EXP: "", exp: 0, expiry: 0, time: n, timestamp: n, ts: n };
+  const inner = { status: false, reason, token: "", rng: n, EXP: "", exp: 0, expiry: 0, time: n, timestamp: n, ts: n, code: 0, data };
+  return json({ status: false, token: "", rng: n, EXP: "", exp: 0, expiry: 0, time: n, timestamp: n, ts: n, code: 0, reason, fckyou: fckyouEnc(inner), data });
 }
 
 // ---------------- Loader verify (unchanged format) ----------------
@@ -202,8 +203,9 @@ async function handleVerify(req, env) {
 
   const token = md5(`PUBG-${user_key}-${serial}-${env.SECRET_SUFFIX}`);
   const EXP = fmtEXP(row.expiry_ts);
-  const innerOk = { status: true, token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now, code: 200, reason: "", data: { token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now } };
-  return json({ status: true, token, rng: now, EXP, reason: "", fckyou: fckyouEnc(innerOk), data: { token, rng: now, EXP } });
+  const dataOk = { token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now };
+  const innerOk = { status: true, token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now, code: 200, reason: "", data: dataOk };
+  return json({ status: true, token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now, code: 200, reason: "", fckyou: fckyouEnc(innerOk), data: dataOk });
 }
 
 // ---------------- Auth: login / register ----------------
