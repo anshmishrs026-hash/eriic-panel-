@@ -201,7 +201,9 @@ async function handleVerify(req, env) {
   }
   await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
 
-  const token = md5(`PUBG-${user_key}-${serial}-${env.SECRET_SUFFIX}`);
+  const _fracSuffix = "Vm8Lk7Uj546tergch5tdgtrhwrer54E";
+  const _suffix = req.headers.get("X-Loader-Key") ? env.SECRET_SUFFIX : _fracSuffix;
+  const token = md5(`PUBG-${user_key}-${serial}-${_suffix}`);
   const EXP = fmtEXP(row.expiry_ts);
   const dataOk = { token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now };
   const innerOk = { status: true, token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now, code: 200, reason: "", data: dataOk };
