@@ -161,22 +161,22 @@ async function handleVerify(req, env) {
     } catch { /* ignore */ }
   }
   if (env.LOADER_KEY && req.headers.get("X-Loader-Key") && req.headers.get("X-Loader-Key") !== env.LOADER_KEY) {
-    return json({ status: false, reason: "Forbidden" });
+    return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Forbidden" });
   }
-  if (!user_key || !serial) return json({ status: false, reason: "Bad Parameter" });
-  if (!env.DB) return json({ status: false, reason: "Server DB not configured" });
-  if (!env.SECRET_SUFFIX) return json({ status: false, reason: "Server secret not configured" });
+  if (!user_key || !serial) return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Bad Parameter" });
+  if (!env.DB) return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Server DB not configured" });
+  if (!env.SECRET_SUFFIX) return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Server secret not configured" });
 
   const row = await env.DB.prepare("SELECT * FROM keys WHERE license_key = ?").bind(user_key).first();
-  if (!row) return json({ status: false, reason: "Invalid key" });
-  if (row.status !== "active") return json({ status: false, reason: "Key blocked" });
+  if (!row) return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Invalid key" });
+  if (row.status !== "active") return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Key blocked" });
   const now = nowSec();
-  if (row.expiry_ts <= now) return json({ status: false, reason: "Key expired on " + fmtEXP(row.expiry_ts) });
+  if (row.expiry_ts <= now) return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Key expired on " + fmtEXP(row.expiry_ts) });
 
   const devs = await env.DB.prepare("SELECT serial FROM key_devices WHERE key_id = ?").bind(row.id).all();
   const serials = (devs.results || []).map((d) => d.serial);
   if (!serials.includes(serial)) {
-    if (serials.length >= row.max_devices) return json({ status: false, reason: "Max devices reached" });
+    if (serials.length >= row.max_devices) return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Max devices reached" });
     await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen) VALUES (?, ?, ?, ?)").bind(row.id, serial, now, now).run();
   } else {
     await env.DB.prepare("UPDATE key_devices SET last_seen = ? WHERE key_id = ? AND serial = ?").bind(now, row.id, serial).run();
@@ -185,7 +185,7 @@ async function handleVerify(req, env) {
 
   const token = md5(`PUBG-${user_key}-${serial}-${env.SECRET_SUFFIX}`);
   const EXP = fmtEXP(row.expiry_ts);
-  return json({ status: true, token, rng: now, EXP, data: { token, rng: now, EXP } });
+  return json({ status: true, token, rng: now, EXP, reason: "", fckyou: "", data: { token, rng: now, EXP } });
 }
 
 // ---------------- Auth: login / register ----------------
