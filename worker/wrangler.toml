@@ -5,7 +5,7 @@ compatibility_date = "2024-11-01"
 # D1 database binding (database_id deploy time par wrangler d1 create se milega)
 [[d1_databases]]
 binding = "DB"
-database_name = "xsilent-keys"
+database_name = "eriic-keys"
 database_id = "YAHAN_APNA_DATABASE_ID_DAALO"
 migrations_dir = "migrations"
 
