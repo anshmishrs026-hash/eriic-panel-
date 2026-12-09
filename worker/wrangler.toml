@@ -1,0 +1,18 @@
+name = "xsilent-key-panel"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+# D1 database binding (database_id deploy time par wrangler d1 create se milega)
+[[d1_databases]]
+binding = "DB"
+database_name = "xsilent-keys"
+database_id = "YAHAN_APNA_DATABASE_ID_DAALO"
+migrations_dir = "migrations"
+
+# Secrets (code me kabhi mat likho — 'wrangler secret put' se set karo):
+#   wrangler secret put SECRET_SUFFIX     -> loader token wala secret (README note dekho)
+#   wrangler secret put LOADER_KEY        -> value: Loader_Api_Secret
+# Admin login password koi secret nahi hai — pehla register hone wala account auto owner banega.
+
+[vars]
+# Yahan kuch nahi dalna. SECRET_SUFFIX aur ADMIN_PASSWORD sirf secrets se aayenge.

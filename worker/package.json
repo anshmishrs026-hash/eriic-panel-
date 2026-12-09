@@ -1,0 +1,16 @@
+{
+  "name": "xsilent-key-panel-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:create": "wrangler d1 create xsilent-keys",
+    "db:migrate:local": "wrangler d1 migrations apply xsilent-keys --local",
+    "db:migrate:remote": "wrangler d1 migrations apply xsilent-keys --remote"
+  },
+  "devDependencies": {
+    "wrangler": "^3.90.0"
+  }
+}
