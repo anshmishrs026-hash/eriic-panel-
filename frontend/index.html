@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XSILENT Key Panel</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,Segoe UI,Roboto,Arial;background:#0b1220;color:#e6edf3}
+  header{background:#111c33;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #26365c;flex-wrap:wrap;gap:8px}
+  h1{font-size:19px;margin:0} .badge{font-size:12px;padding:3px 9px;border-radius:20px;background:#14532d;color:#bbf7d0}
+  .badge.demo{background:#713f12;color:#fde68a} .badge.user{background:#1e3a8a;color:#bfdbfe}
+  main{max-width:1150px;margin:auto;padding:16px} .card{background:#111c33;border:1px solid #26365c;border-radius:12px;padding:16px;margin-bottom:16px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end} label{font-size:12px;color:#9fb3d8;display:block;margin-bottom:4px}
+  input,select{background:#0b1220;color:#e6edf3;border:1px solid #33497a;border-radius:8px;padding:9px 10px;font-size:14px}
+  button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+  button.sec{background:#1e293b;border:1px solid #33497a} button.danger{background:#991b1b} button.green{background:#166534}
+  button:disabled{opacity:.5;cursor:not-allowed} a{color:#60a5fa;cursor:pointer}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{padding:8px;border-bottom:1px solid #1e2c4d;text-align:left;vertical-align:top}
+  th{color:#9fb3d8;font-weight:600} .mono{font-family:ui-monospace,Consolas,monospace;word-break:break-all}
+  .pill{font-size:11px;padding:2px 8px;border-radius:20px}.pill.active{background:#14532d;color:#bbf7d0}.pill.expired{background:#713f12;color:#fde68a}.pill.blocked{background:#7f1d1d;color:#fecaca}.pill.unused{background:#14532d;color:#bbf7d0}.pill.used{background:#1e3a8a;color:#bfdbfe}.pill.revoked{background:#713f12;color:#fde68a}.pill.owner{background:#713f12;color:#fde68a;font-weight:700}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+  .stat{background:#0b1220;border:1px solid #26365c;border-radius:10px;padding:12px;text-align:center}.stat b{font-size:22px;display:block}
+  .small{font-size:12px;color:#9fb3d8} pre{background:#050a14;border:1px solid #26365c;border-radius:8px;padding:10px;overflow:auto;font-size:12px;max-height:240px}
+  .hidden{display:none} #msg,#rmsg{padding:8px 0;color:#fca5a5;white-space:pre-wrap}
+  .okmsg{color:#86efac!important}
+  .actions button{margin:2px;padding:5px 8px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔑 XSILENT Key Panel</h1>
+  <div class="row" style="align-items:center">
+    <span id="userBadge" class="badge user hidden"></span>
+    <span id="modeBadge" class="badge demo">DEMO MODE (localStorage)</span>
+  </div>
+</header>
+<main>
+  <!-- LOGIN -->
+  <section id="loginCard" class="card" style="max-width:430px;margin:40px auto">
+    <h2 style="margin-top:0">Panel Login</h2>
+    <label>Username</label>
+    <input id="lUser" type="text" placeholder="username" style="width:100%" autocomplete="username">
+    <label style="margin-top:10px">Password</label>
+    <input id="lPwd" type="password" placeholder="password daalo" style="width:100%" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+    <button style="margin-top:12px;width:100%" onclick="login()">Login</button>
+    <p id="msg"></p>
+    <p class="small" id="pwdHint"></p>
+    <p class="small">Naya account chahiye? <a onclick="showRegister()">Referral code ke saath register karo</a></p>
+  </section>
+
+  <!-- REGISTER -->
+  <section id="registerCard" class="card hidden" style="max-width:430px;margin:40px auto">
+    <h2 style="margin-top:0">Register (Referral Only)</h2>
+    <label>Naya Username (3-32 character: letters, numbers, _)</label>
+    <input id="rUser" type="text" placeholder="username chuno" style="width:100%" autocomplete="username">
+    <label style="margin-top:10px">Password (kam se kam 8 character)</label>
+    <input id="rPwd" type="password" placeholder="password" style="width:100%" autocomplete="new-password">
+    <label style="margin-top:10px">Referral Code (owner se milega)</label>
+    <input id="rRef" type="text" placeholder="REF-XXXX-XXXX-XXXX" style="width:100%" class="mono">
+    <p class="small">Pehla account jo banega wo **owner** banega aur use referral nahi lagega. Uske baad har registration ke liye owner ka referral code lazmi hai — har code sirf ek baar use hota hai.</p>
+    <button style="margin-top:6px;width:100%" onclick="register()">Register Karo</button>
+    <p id="rmsg"></p>
+    <p class="small"><a onclick="showLogin()">← Login par wapas</a></p>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dash" class="hidden">
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><b id="stTotal">0</b><span class="small">Total Keys</span></div>
+        <div class="stat"><b id="stActive">0</b><span class="small">Active</span></div>
+        <div class="stat"><b id="stExpired">0</b><span class="small">Expired</span></div>
+        <div class="stat"><b id="stBlocked">0</b><span class="small">Blocked</span></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="sec" onclick="logout()">Logout</button>
+        <span class="small" id="apiInfo"></span>
+      </div>
+    </div>
+
+    <!-- OWNER ONLY -->
+    <div id="ownerCard" class="card hidden" style="border-color:#92400e">
+      <h3 style="margin-top:0">👑 Owner Panel <span class="small">(sirf owner ko dikhta hai)</span></h3>
+      <label>Referral Codes — Registration inhi se hogi, har code ek hi baar use hoga</label>
+      <div class="row">
+        <input id="refNote" type="text" placeholder="note (optional) — kiske liye hai">
+        <button class="green" onclick="genReferral()">Naya Referral Banao</button>
+      </div>
+      <div style="overflow:auto;margin-top:10px">
+      <table><thead><tr><th>Code</th><th>Status</th><th>Banaya</th><th>Use Kiya</th><th>Note</th><th></th></tr></thead><tbody id="refBody"></tbody></table>
+      </div>
+      <h3>👤 Admin Accounts</h3>
+      <div style="overflow:auto">
+      <table><thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Referral Code</th><th>Created</th><th>Last Login</th><th>Actions</th></tr></thead><tbody id="admBody"></tbody></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">➕ New Key Create Karo</h3>
+      <div class="row">
+        <div><label>Validity (days)</label>
+          <select id="cDays"><option value="1">1 din</option><option value="7">7 din</option><option value="30" selected>30 din</option><option value="90">90 din</option><option value="365">1 saal</option><option value="0">Lifetime (2099)</option></select></div>
+        <div><label>Max Devices</label><input id="cMax" type="number" value="1" min="1" max="10" style="width:80px"></div>
+        <div><label>Note (optional)</label><input id="cNote" type="text" placeholder="note..."></div>
+        <div><label>Custom Key (optional)</label><input id="cKey" type="text" placeholder="khali = auto-generate" class="mono"></div>
+        <button class="green" onclick="createKey()">Key Banao</button>
+      </div>
+      <p class="small">Auto-generate format: XXXX-XXXX-XXXX-XXXX &nbsp;|&nbsp; Custom key kam se kam 4 character. Lifetime = 2099-12-31 23:59:59</p>
+      <div id="createdBox" class="hidden"><label>Nayi Key ban gayi (copy kar lo):</label><div class="row"><input id="createdKey" class="mono" readonly style="flex:1"><button onclick="copyText(document.getElementById('createdKey').value)">Copy</button></div></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">🧪 Verify Tester (loader simulate)</h3>
+      <div class="row">
+        <div><label>Key (user_key)</label><input id="vKey" class="mono" value="ERIIC"></div>
+        <div><label>Serial / Device ID</label><input id="vSerial" class="mono" value="TESTDEVICE001"></div>
+        <button onclick="testVerify()">Verify Karo</button>
+      </div>
+      <pre id="vOut">Yahan response JSON aayega...</pre>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h3 style="margin:0">📋 Saari Keys</h3>
+        <div class="row">
+          <input id="q" type="text" placeholder="key / note search..." oninput="render()">
+          <select id="fStatus" onchange="render()"><option value="">Sab</option><option value="active">Active</option><option value="expired">Expired</option><option value="blocked">Blocked</option></select>
+          <button class="sec" onclick="loadKeys()">↻ Refresh</button>
+        </div>
+      </div>
+      <div style="overflow:auto;margin-top:10px">
+      <table><thead><tr><th>Key</th><th>Status</th><th>Created</th><th>Expiry (time + date)</th><th>Devices</th><th>Last Used</th><th>Banaya By</th><th>Note</th><th>Actions</th></tr></thead>
+      <tbody id="tbody"></tbody></table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ================= CONFIG =================
+// Deploy ke baad yahan apna Worker URL daalo, e.g. "https://xsilent-key-panel.tumhara.workers.dev"
+// Khali rakha to DEMO MODE chalega (saara data is browser ke localStorage me hi rahega — sirf test ke liye)
+const API_BASE = "";
+const LOADER_KEY = "Loader_Api_Secret";
+// Demo mode me token is suffix se banta hai. LIVE mode me ye suffix sirf server (Worker secret) me hota hai.
+const DEMO_SUFFIX = "Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E";
+const LIVE = API_BASE.trim().length > 0;
+const nowSec = () => Math.floor(Date.now() / 1000);
+const fmt = (ts) => ts ? new Date(ts * 1000).toISOString().slice(0, 19).replace("T", " ") : "-";
+const esc = (s) => String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+const LS_KEY = "xsilent_panel_demo_v2";
+
+// ================= MD5 (pure JS) =================
+function md5(input){
+  const bytes=new TextEncoder().encode(String(input)); const bitLen=bytes.length*8;
+  const withOne=bytes.length+1; const padLen=((56-(withOne%64))+64)%64; const total=withOne+padLen+8;
+  const msg=new Uint8Array(total); msg.set(bytes); msg[bytes.length]=0x80;
+  const dv=new DataView(msg.buffer); dv.setUint32(total-8,bitLen>>>0,true); dv.setUint32(total-4,Math.floor(bitLen/4294967296),true);
+  let a0=0x67452301,b0=0xefcdab89,c0=0x98badcfe,d0=0x10325476;
+  const S=[7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const K=[]; for(let i=0;i<64;i++)K[i]=Math.floor(Math.abs(Math.sin(i+1))*4294967296)>>>0;
+  const lr=(x,c)=>((x<<c)|(x>>>(32-c)))>>>0;
+  for(let off=0;off<total;off+=64){ const M=[]; for(let j=0;j<16;j++)M[j]=dv.getUint32(off+j*4,true);
+    let A=a0,B=b0,C=c0,D=d0;
+    for(let i=0;i<64;i++){ let F,g; if(i<16){F=(B&C)|(~B&D);g=i;}else if(i<32){F=(D&B)|(~D&C);g=(5*i+1)%16;}else if(i<48){F=B^C^D;g=(3*i+5)%16;}else{F=C^(B|~D);g=(7*i)%16;}
+      F=(F+A+K[i]+M[g])>>>0; A=D;D=C;C=B; B=(B+lr(F,S[i]))>>>0; }
+    a0=(a0+A)>>>0;b0=(b0+B)>>>0;c0=(c0+C)>>>0;d0=(d0+D)>>>0; }
+  const hex=x=>{let s="";for(let i=0;i<4;i++)s+=((x>>>(8*i))&0xff).toString(16).padStart(2,"0");return s;};
+  return hex(a0)+hex(b0)+hex(c0)+hex(d0);
+}
+
+// ================= DEMO DB (localStorage) =================
+function devList(k){ return (k.devices||[]).map(d=> typeof d==="string" ? {serial:d,first_seen:k.created_at,last_seen:k.last_used_at||k.created_at} : d); }
+function demoLoad(){
+  try{ const d=JSON.parse(localStorage.getItem(LS_KEY)||"null"); if(d&&d.admins){ (d.keys||[]).forEach(k=>{ k.devices=devList(k); }); return d; } }catch(e){}
+  const now=nowSec();
+  const seed={
+    nextKeyId:2, nextAdminId:2, nextRefId:2,
+    admins:[{id:1,username:"owner",password:"admin123",role:"owner",status:"active",referral_code:null,created_at:now,last_login_at:null}],
+    referrals:[{id:1,code:"REF-DEMO-OWNER1",note:"demo seed referral",created_by:1,used_by:null,status:"unused",created_at:now,used_at:null}],
+    keys:[{id:1,license_key:"ERIIC",note:"Demo lifetime key",status:"active",max_devices:1,created_at:now,expiry_ts:4102444799,last_used_at:null,created_by:1,created_by_name:"owner",devices:[]}],
+  };
+  localStorage.setItem(LS_KEY,JSON.stringify(seed)); return seed;
+}
+function demoSave(d){ localStorage.setItem(LS_KEY,JSON.stringify(d)); }
+function dispStatus(k){ if(k.status!=="active")return"blocked"; if(k.expiry_ts<=nowSec())return"expired"; return"active"; }
+function genKey(){
+  const cs="ABCDEFGHJKLMNPQRSTUVWXYZ23456789", buf=new Uint8Array(16); crypto.getRandomValues(buf);
+  let s=""; for(let i=0;i<16;i++){ if(i&&i%4===0)s+="-"; s+=cs[buf[i]%cs.length]; } return s;
+}
+function genReferral(){
+  const cs="ABCDEFGHJKLMNPQRSTUVWXYZ23456789", buf=new Uint8Array(12); crypto.getRandomValues(buf);
+  let s="REF"; for(let i=0;i<12;i++){ if(i&&i%4===0)s+="-"; s+=cs[buf[i]%cs.length]; } return s;
+}
+
+// ================= STATE / API =================
+let token = sessionStorage.getItem("xslient_token") || "";
+let currentUser = null; // {id, username, role}
+let keysCache = [], refsCache = [], adminsCache = [];
+
+async function api(path, opts={}){
+  const res = await fetch(API_BASE + path, { ...opts, headers: { "Content-Type":"application/json", "Authorization":"Bearer "+token, ...(opts.headers||{}) } });
+  const data = await res.json().catch(()=>({ok:false,error:"Server response parse nahi hua (HTTP "+res.status+")"}));
+  if(!res.ok && data.ok!==true) throw new Error(data.error||("HTTP "+res.status));
+  return data;
+}
+function showLogin(){ document.getElementById("registerCard").classList.add("hidden"); document.getElementById("loginCard").classList.remove("hidden"); }
+function showRegister(){ document.getElementById("loginCard").classList.add("hidden"); document.getElementById("registerCard").classList.remove("hidden"); }
+function setLoggedIn(user){
+  currentUser = user;
+  const b=document.getElementById("userBadge");
+  b.textContent = "👤 " + user.username + " (" + user.role + ")";
+  b.classList.remove("hidden");
+  document.getElementById("loginCard").classList.add("hidden");
+  document.getElementById("registerCard").classList.add("hidden");
+  document.getElementById("dash").classList.remove("hidden");
+  const isOwner = user.role === "owner";
+  document.getElementById("ownerCard").classList.toggle("hidden", !isOwner);
+}
+
+async function login(){
+  const msg=document.getElementById("msg"); msg.textContent=""; msg.className="";
+  const username=document.getElementById("lUser").value.trim().toLowerCase();
+  const password=document.getElementById("lPwd").value;
+  try{
+    if(LIVE){
+      const d=await api("/api/auth",{method:"POST",body:JSON.stringify({username,password})});
+      if(!d.ok) throw new Error(d.error||"Login fail");
+      token=d.token; sessionStorage.setItem("xslient_token",token);
+      setLoggedIn(d.user);
+    } else {
+      const db=demoLoad();
+      const a=db.admins.find(x=>x.username===username);
+      if(!a) throw new Error("Account nahi mila. Pehle register karo (referral owner se milega).");
+      if(a.status!=="active") throw new Error("Ye account blocked hai. Owner se contact karo.");
+      if(a.password!==password) throw new Error("Galat password");
+      a.last_login_at=nowSec(); demoSave(db);
+      sessionStorage.setItem("xslient_demo_user", String(a.id));
+      setLoggedIn({id:a.id,username:a.username,role:a.role});
+    }
+    await loadAll();
+  }catch(e){ msg.textContent=e.message; }
+}
+async function register(){
+  const msg=document.getElementById("rmsg"); msg.textContent=""; msg.className="";
+  const username=document.getElementById("rUser").value.trim().toLowerCase();
+  const password=document.getElementById("rPwd").value;
+  const referral=document.getElementById("rRef").value.trim().toUpperCase();
+  try{
+    if(LIVE){
+      const d=await api("/api/register",{method:"POST",body:JSON.stringify({username,password,referral_code:referral})});
+      if(!d.ok) throw new Error(d.error||"Register fail");
+      msg.className="okmsg";
+      msg.textContent = d.bootstrap_owner ? "Owner account ban gaya! Ab login karo." : "Account ban gaya! Ab login karo.";
+    } else {
+      const db=demoLoad();
+      if(!/^[a-z0-9_]{3,32}$/.test(username)) throw new Error("Username 3-32 character ka rakho (letters, numbers, _)");
+      if(password.length<8) throw new Error("Password kam se kam 8 character ka rakho");
+      if(db.admins.some(a=>a.username===username)) throw new Error("Ye username pehle se exist karta hai");
+      const isBootstrap = db.admins.length===0;
+      let ref=null;
+      if(!isBootstrap){
+        if(!referral) throw new Error("Registration ke liye referral code zaroori hai. Referral sirf owner deta hai.");
+        ref=db.referrals.find(r=>r.code===referral);
+        if(!ref) throw new Error("Galat referral code");
+        if(ref.status!=="unused") throw new Error("Ye referral code pehle use ho chuka hai ya band hai");
+      }
+      const id=db.nextAdminId++;
+      db.admins.push({id,username,password,role:isBootstrap?"owner":"admin",status:"active",referral_code:isBootstrap?null:referral,created_at:nowSec(),last_login_at:null});
+      if(ref){ ref.status="used"; ref.used_by=id; ref.used_at=nowSec(); }
+      demoSave(db);
+      msg.className="okmsg";
+      msg.textContent = isBootstrap ? "Owner account ban gaya! Ab login karo." : "Account ban gaya! Ab login karo.";
+    }
+    document.getElementById("lUser").value=username;
+    setTimeout(showLogin, 600);
+  }catch(e){ msg.textContent=e.message; }
+}
+function logout(){
+  token=""; sessionStorage.removeItem("xslient_token"); sessionStorage.removeItem("xslient_demo_user");
+  location.reload();
+}
+
+// ================= OWNER: referrals + admins =================
+async function loadOwner(){
+  if(!currentUser || currentUser.role!=="owner") return;
+  if(LIVE){
+    const r=await api("/api/referrals"); refsCache=r.referrals||[];
+    const a=await api("/api/admins"); adminsCache=a.admins||[];
+  } else {
+    const db=demoLoad();
+    const uname=(id)=> (db.admins.find(a=>a.id===id)||{}).username || "-";
+    refsCache=db.referrals.map(r=>({...r, created_by_name:uname(r.created_by), used_by_name:r.used_by?uname(r.used_by):null})).reverse();
+    adminsCache=db.admins.map(a=>({id:a.id,username:a.username,role:a.role,status:a.status,referral_code:a.referral_code,created_at:a.created_at,last_login_at:a.last_login_at}));
+  }
+  renderOwner();
+}
+function renderOwner(){
+  document.getElementById("refBody").innerHTML = refsCache.map(r=>`<tr>
+    <td class="mono"><b>${esc(r.code)}</b></td><td><span class="pill ${r.status}">${r.status}</span></td>
+    <td>${esc(r.created_by_name||r.created_by)}</td><td>${r.used_by_name?esc(r.used_by_name):"-"}</td><td>${esc(r.note||"-")}<br><span class="small">${fmt(r.created_at)}</span></td>
+    <td class="actions"><button class="sec" onclick="copyText('${esc(r.code)}')">Copy</button>${r.status==="unused"?`<button class="danger" onclick="revokeRef(${r.id})">Revoke</button>`:""}</td></tr>`).join("") || `<tr><td colspan="6">Koi referral nahi. Upar se banao.</td></tr>`;
+  document.getElementById("admBody").innerHTML = adminsCache.map(a=>`<tr>
+    <td><b>${esc(a.username)}</b></td><td><span class="pill ${a.role==="owner"?"owner":"used"}">${a.role}</span></td>
+    <td><span class="pill ${a.status==="active"?"active":"blocked"}">${a.status}</span></td><td class="mono">${esc(a.referral_code||"-")}</td>
+    <td>${fmt(a.created_at)}</td><td>${fmt(a.last_login_at)}</td>
+    <td class="actions">${a.role!=="owner" ? `${a.status==="active"?`<button class="danger" onclick="adminAction(${a.id},'block')">Block</button>`:`<button class="green" onclick="adminAction(${a.id},'unblock')">Unblock</button>`}<button class="danger" onclick="deleteAdmin(${a.id})">Delete</button>` : `<span class="small">owner safe hai</span>`}</td></tr>`).join("");
+}
+async function genReferral(){
+  const note=document.getElementById("refNote").value.trim();
+  try{
+    let code;
+    if(LIVE){ const d=await api("/api/referrals",{method:"POST",body:JSON.stringify({note})}); code=d.code; }
+    else{
+      const db=demoLoad(); code=genReferralCode(); db.referrals.push({id:db.nextRefId++,code,note,created_by:currentUser.id,used_by:null,status:"unused",created_at:nowSec(),used_at:null}); demoSave(db);
+    }
+    document.getElementById("refNote").value="";
+    alert("Naya referral code: " + code + "\nIse copy karke naya admin ko do. Ek baar use hoga, phir band.");
+    await loadOwner();
+  }catch(e){ alert(e.message); }
+}
+function genReferralCode(){ return genReferral(); }
+async function revokeRef(id){
+  try{
+    if(LIVE) await api("/api/referrals/"+id+"/revoke",{method:"POST",body:"{}"});
+    else { const db=demoLoad(); const r=db.referrals.find(x=>x.id===id); if(r&&r.status==="unused"){r.status="revoked"; demoSave(db);} }
+    await loadOwner();
+  }catch(e){ alert(e.message); }
+}
+async function adminAction(id, action){
+  try{
+    if(LIVE) await api("/api/admins/"+id+"/"+action,{method:"POST",body:"{}"});
+    else { const db=demoLoad(); const a=db.admins.find(x=>x.id===id); if(a&&a.role!=="owner"){ a.status=(action==="block"?"blocked":"active"); demoSave(db);} }
+    await loadOwner();
+  }catch(e){ alert(e.message); }
+}
+async function deleteAdmin(id){
+  if(!confirm("Pakka ye admin account delete karna hai?")) return;
+  try{
+    if(LIVE) await api("/api/admins/"+id,{method:"DELETE"});
+    else { const db=demoLoad(); db.admins=db.admins.filter(x=>!(x.id===id&&x.role!=="owner")); demoSave(db); }
+    await loadOwner();
+  }catch(e){ alert(e.message); }
+}
+
+// ================= KEYS =================
+async function loadAll(){ await loadKeys(); await loadOwner(); }
+async function loadKeys(){
+  if(LIVE){ const d=await api("/api/keys"); keysCache=d.keys||[]; }
+  else { const db=demoLoad(); keysCache=db.keys.map(k=>{ const dl=devList(k); return {...k, devices:dl.map(d=>d.serial), devices_detail:dl, status_display:dispStatus(k), created_by_name:(db.admins.find(a=>a.id===k.created_by)||{}).username||k.created_by_name||"-"}; }).reverse(); }
+  render();
+}
+async function createKey(){
+  const days=parseInt(document.getElementById("cDays").value,10);
+  const maxDevices=Math.min(10,Math.max(1,parseInt(document.getElementById("cMax").value||"1",10)));
+  const note=document.getElementById("cNote").value.trim();
+  const custom=document.getElementById("cKey").value.trim().toUpperCase();
+  try{
+    let license_key;
+    if(LIVE){ const d=await api("/api/keys",{method:"POST",body:JSON.stringify({days,maxDevices,note,license_key:custom||undefined})}); license_key=d.license_key; }
+    else{
+      const db=demoLoad();
+      license_key=custom||genKey();
+      if(!/^[A-Z0-9][A-Z0-9\-_]{2,63}$/.test(license_key)) throw new Error("Key sirf letters/numbers/-/_ me rakho (kam se kam 4 character)");
+      if(db.keys.some(k=>k.license_key===license_key)) throw new Error("Ye key pehle se exist karti hai");
+      const now=nowSec();
+      db.keys.unshift({id:db.nextKeyId++,license_key,note,status:"active",max_devices:maxDevices,created_at:now,expiry_ts:days<=0?4102444799:now+days*86400,last_used_at:null,created_by:currentUser.id,created_by_name:currentUser.username,devices:[]});
+      demoSave(db);
+    }
+    document.getElementById("createdBox").classList.remove("hidden");
+    document.getElementById("createdKey").value=license_key;
+    document.getElementById("cKey").value="";
+    await loadKeys();
+  }catch(e){ alert(e.message); }
+}
+async function keyAction(id, action, days){
+  try{
+    if(LIVE){ await api("/api/keys/"+id+"/"+action,{method:"POST",body:JSON.stringify({days:days||30})}); }
+    else{
+      const db=demoLoad(); const k=db.keys.find(x=>x.id===id); if(!k)throw new Error("Key nahi mili");
+      if(action==="block")k.status="blocked";
+      if(action==="unblock")k.status="active";
+      if(action==="reset-device")k.devices=[];
+      if(action==="renew"){ const base=Math.max(nowSec(),k.expiry_ts); k.expiry_ts=(days<=0)?4102444799:base+days*86400; k.status="active"; }
+      if(action==="delete")db.keys=db.keys.filter(x=>x.id!==id);
+      demoSave(db);
+    }
+    await loadKeys();
+  }catch(e){ alert(e.message); }
+}
+async function deleteKey(id){ if(confirm("Pakka delete karna hai ye key?")) keyAction(id,"delete"); }
+async function testVerify(){
+  const key=document.getElementById("vKey").value.trim(), serial=document.getElementById("vSerial").value.trim();
+  const out=document.getElementById("vOut");
+  try{
+    let data;
+    if(LIVE){
+      const body=new URLSearchParams({game:"PUBG",user_key:key,serial:serial,nonce:"test",ts:String(nowSec()),epk:"test"});
+      const res=await fetch(API_BASE+"/server",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded","X-Loader-Key":LOADER_KEY},body});
+      data=await res.json();
+    } else {
+      const db=demoLoad(); const k=db.keys.find(x=>x.license_key===key); const now=nowSec();
+      if(!key||!serial) data={status:false,reason:"Bad Parameter"};
+      else if(!k) data={status:false,reason:"Invalid key"};
+      else if(k.status!=="active") data={status:false,reason:"Key blocked"};
+      else if(k.expiry_ts<=now) data={status:false,reason:"Key expired on "+fmt(k.expiry_ts)};
+      else if(!devList(k).some(d=>d.serial===serial) && devList(k).length>=k.max_devices) data={status:false,reason:"Max devices reached"};
+      else{
+        k.devices=devList(k);
+        const ex=k.devices.find(d=>d.serial===serial);
+        if(ex) ex.last_seen=now; else k.devices.push({serial,first_seen:now,last_seen:now});
+        k.last_used_at=now; demoSave(db);
+        data={status:true,data:{token:md5("PUBG-"+key+"-"+serial+"-"+DEMO_SUFFIX),rng:now,EXP:fmt(k.expiry_ts)}};
+      }
+      await loadKeys();
+    }
+    out.textContent=JSON.stringify(data,null,2);
+  }catch(e){ out.textContent="Error: "+e.message; }
+}
+function copyText(t){ navigator.clipboard && navigator.clipboard.writeText(t); }
+function render(){
+  const q=(document.getElementById("q").value||"").toLowerCase(), st=document.getElementById("fStatus").value;
+  const all=keysCache;
+  document.getElementById("stTotal").textContent=all.length;
+  document.getElementById("stActive").textContent=all.filter(k=>(k.status_display||dispStatus(k))==="active").length;
+  document.getElementById("stExpired").textContent=all.filter(k=>(k.status_display||dispStatus(k))==="expired").length;
+  document.getElementById("stBlocked").textContent=all.filter(k=>(k.status_display||dispStatus(k))==="blocked").length;
+  const rows=all.filter(k=>(!q||k.license_key.toLowerCase().includes(q)||(k.note||"").toLowerCase().includes(q))&&(!st||(k.status_display||dispStatus(k))===st));
+  document.getElementById("tbody").innerHTML=rows.map(k=>{
+    const ds=k.status_display||dispStatus(k);
+    const devDetail=k.devices_detail||devList(k);
+    const devs=devDetail.length ? devDetail.map(d=>`<div><span class="mono">${esc(d.serial)}</span><br><span class="small">pehli login: ${fmt(d.first_seen)}<br>last login: ${fmt(d.last_seen)}</span></div>`).join("") : "-";
+    return `<tr><td class="mono"><b>${esc(k.license_key)}</b></td><td><span class="pill ${ds}">${ds}</span></td><td>${fmt(k.created_at)}</td><td>${fmt(k.expiry_ts)}</td><td class="mono">${esc(devs)} (${(k.devices||[]).length}/${k.max_devices})</td><td>${fmt(k.last_used_at)}</td><td>${esc(k.created_by_name||"-")}</td><td>${esc(k.note||"-")}</td>
+    <td class="actions"><button class="sec" onclick="copyText('${esc(k.license_key)}')">Copy</button>${ds==="blocked"
+      ? `<button class="green" onclick="keyAction(${k.id},'unblock')">Unblock</button>`
+      : `<button class="danger" onclick="keyAction(${k.id},'block')">Block</button>`}
+    <button class="sec" onclick="keyAction(${k.id},'renew',30)">+30d</button><button class="sec" onclick="keyAction(${k.id},'renew',0)">Lifetime</button><button class="sec" onclick="keyAction(${k.id},'reset-device')">Reset Device</button><button class="danger" onclick="deleteKey(${k.id})">Delete</button></td></tr>`;
+  }).join("") || `<tr><td colspan="9">Koi key nahi mili. Upar se nayi key banao.</td></tr>`;
+}
+
+if(LIVE){
+  document.getElementById("modeBadge").textContent="LIVE MODE";
+  document.getElementById("modeBadge").className="badge";
+  document.getElementById("apiInfo").textContent="API: "+API_BASE;
+} else {
+  document.getElementById("pwdHint").textContent="Demo owner login — Username: owner | Password: admin123. Pehla demo referral code: REF-DEMO-OWNER1 (naya account banane test ke liye).";
+  document.getElementById("apiInfo").textContent="Demo data sirf is browser me save hoga. Real deploy ke baad API_BASE me Worker URL daalo.";
+}
+</script>
+</body>
+</html>
