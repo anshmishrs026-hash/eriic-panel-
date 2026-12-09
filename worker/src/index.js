@@ -160,7 +160,7 @@ async function handleVerify(req, env) {
       serial = String(body.serial || body.hwid || "").trim();
     } catch { /* ignore */ }
   }
-  if (env.LOADER_KEY && req.headers.get("X-Loader-Key") !== env.LOADER_KEY) {
+  if (env.LOADER_KEY && req.headers.get("X-Loader-Key") && req.headers.get("X-Loader-Key") !== env.LOADER_KEY) {
     return json({ status: false, reason: "Forbidden" });
   }
   if (!user_key || !serial) return json({ status: false, reason: "Bad Parameter" });
@@ -184,7 +184,8 @@ async function handleVerify(req, env) {
   await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
 
   const token = md5(`PUBG-${user_key}-${serial}-${env.SECRET_SUFFIX}`);
-  return json({ status: true, data: { token, rng: now, EXP: fmtEXP(row.expiry_ts) } });
+  const EXP = fmtEXP(row.expiry_ts);
+  return json({ status: true, token, rng: now, EXP, data: { token, rng: now, EXP } });
 }
 
 // ---------------- Auth: login / register ----------------
