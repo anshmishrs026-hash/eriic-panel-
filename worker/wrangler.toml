@@ -6,7 +6,7 @@ compatibility_date = "2024-11-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "eriic-keys"
-database_id = "YAHAN_APNA_DATABASE_ID_DAALO"
+database_id = "52cf74d8-9b5c-4ffe-b26a-6c17adf7b6ae"
 migrations_dir = "migrations"
 
 # Secrets (code me kabhi mat likho — 'wrangler secret put' se set karo):
