@@ -145,6 +145,22 @@ async function dbReady(env) {
 }
 const MIGRATE_HINT = "Auth tables nahi mile. Pehle migration apply karo: wrangler d1 migrations apply xsilent-keys --remote";
 
+
+// ---- fraction loader protocol: outer {"fckyou": base64(XOR(innerJSON, "Anil"))} ----
+function fckyouEnc(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  const key = [65, 110, 105, 108]; // "Anil"
+  const x = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) x[i] = bytes[i] ^ key[i % 4];
+  let bin = "";
+  for (let i = 0; i < x.length; i += 8192) bin += String.fromCharCode.apply(null, x.subarray(i, i + 8192));
+  return btoa(bin);
+}
+function failResp(reason) {
+  const inner = { status: false, reason };
+  return json({ status: false, token: "", reason, fckyou: fckyouEnc(inner) });
+}
+
 // ---------------- Loader verify (unchanged format) ----------------
 async function handleVerify(req, env) {
   let user_key = "", serial = "";
@@ -161,22 +177,22 @@ async function handleVerify(req, env) {
     } catch { /* ignore */ }
   }
   if (env.LOADER_KEY && req.headers.get("X-Loader-Key") && req.headers.get("X-Loader-Key") !== env.LOADER_KEY) {
-    return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Forbidden" });
+    return failResp("Forbidden");
   }
-  if (!user_key || !serial) return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Bad Parameter" });
-  if (!env.DB) return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Server DB not configured" });
-  if (!env.SECRET_SUFFIX) return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Server secret not configured" });
+  if (!user_key || !serial) return failResp("Bad Parameter");
+  if (!env.DB) return failResp("Server DB not configured");
+  if (!env.SECRET_SUFFIX) return failResp("Server secret not configured");
 
   const row = await env.DB.prepare("SELECT * FROM keys WHERE license_key = ?").bind(user_key).first();
-  if (!row) return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Invalid key" });
-  if (row.status !== "active") return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Key blocked" });
+  if (!row) return failResp("Invalid key");
+  if (row.status !== "active") return failResp("Key blocked");
   const now = nowSec();
-  if (row.expiry_ts <= now) return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Key expired on " + fmtEXP(row.expiry_ts) });
+  if (row.expiry_ts <= now) return failResp("Key expired on " + fmtEXP(row.expiry_ts));
 
   const devs = await env.DB.prepare("SELECT serial FROM key_devices WHERE key_id = ?").bind(row.id).all();
   const serials = (devs.results || []).map((d) => d.serial);
   if (!serials.includes(serial)) {
-    if (serials.length >= row.max_devices) return json({ status: false, token: "", fckyou: "OkwaGCAaHB9jVA8NLR0MQGMcDA0yAQdOe0w8PwQ8SSMTTi4tDCtJIg46ST4EKSA/FSs7KQVMFA==", reason: "Max devices reached" });
+    if (serials.length >= row.max_devices) return failResp("Max devices reached");
     await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen) VALUES (?, ?, ?, ?)").bind(row.id, serial, now, now).run();
   } else {
     await env.DB.prepare("UPDATE key_devices SET last_seen = ? WHERE key_id = ? AND serial = ?").bind(now, row.id, serial).run();
@@ -185,7 +201,8 @@ async function handleVerify(req, env) {
 
   const token = md5(`PUBG-${user_key}-${serial}-${env.SECRET_SUFFIX}`);
   const EXP = fmtEXP(row.expiry_ts);
-  return json({ status: true, token, rng: now, EXP, reason: "", fckyou: "", data: { token, rng: now, EXP } });
+  const innerOk = { status: true, token, rng: now, EXP, reason: "", data: { token, rng: now, EXP } };
+  return json({ status: true, token, rng: now, EXP, reason: "", fckyou: fckyouEnc(innerOk), data: { token, rng: now, EXP } });
 }
 
 // ---------------- Auth: login / register ----------------
