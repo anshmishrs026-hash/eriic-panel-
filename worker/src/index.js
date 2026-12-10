@@ -397,11 +397,16 @@ async function handleAdmin(req, env, url) {
     return json({ ok: true, id: res.meta.last_row_id, license_key, expiry_ts, EXP: fmtEXP(expiry_ts) });
   }
 
-  const m = path.match(/^\/api\/keys\/(\d+)\/(block|unblock|reset-device|renew)$/);
+  const m = path.match(/^\/api\/keys\/(\d+)\/(block|unblock|reset-device|renew|delete)$/);
   if (m && req.method === "POST") {
     const id = Number(m[1]), action = m[2];
     if (action === "block") await env.DB.prepare("UPDATE keys SET status='blocked' WHERE id=?").bind(id).run();
     if (action === "unblock") await env.DB.prepare("UPDATE keys SET status='active' WHERE id=?").bind(id).run();
+    if (action === "delete") {
+      await env.DB.prepare("DELETE FROM key_devices WHERE key_id=?").bind(id).run();
+      await env.DB.prepare("DELETE FROM keys WHERE id=?").bind(id).run();
+      return json({ ok: true });
+    }
     if (action === "reset-device") await env.DB.prepare("DELETE FROM key_devices WHERE key_id=?").bind(id).run();
     if (action === "renew") {
       const body = await req.json().catch(() => ({}));
