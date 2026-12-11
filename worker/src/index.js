@@ -286,7 +286,7 @@ async function handleC2Connect(req, env){
   const user_key=String(params.get("user_key")||"").trim();
   const serial=String(params.get("serial")||"").trim();
   const game=String(params.get("game")||"").trim();
-  if(game!=="PUBG") return fail("USER OR GAME NOT REGISTERED");
+  // guest may send game variant (PUBG/BGMI/...): accept any, token prefix mirrors received game
   if(!user_key||!serial) return fail("Bad Parameter");
   if(!env.DB) return fail("Server DB not configured");
   if(!env.SECRET_SUFFIX) return fail("Server secret not configured");
@@ -303,7 +303,8 @@ async function handleC2Connect(req, env){
     await env.DB.prepare("UPDATE key_devices SET last_seen = ? WHERE key_id = ? AND serial = ?").bind(now, row.id, serial).run();
   }
   await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
-  const token=md5(`PUBG-${user_key}-${serial}-${env.SECRET_SUFFIX}`);
+  const gprefix=game||"PUBG";
+  const token=md5(`${gprefix}-${user_key}-${serial}-${env.SECRET_SUFFIX}`);
   const EXP=fmtEXP(row.expiry_ts);
   return encResp({status:true, data:{token, rng:Date.now(), EXP, exp:row.expiry_ts, expiry:row.expiry_ts, device:String(row.max_devices||100), modname:"ERIIC", mod_status:"MOD STATUS - SAFE", credit:"ERIIC"}});
 }
