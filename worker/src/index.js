@@ -257,6 +257,44 @@ async function handleBtConnect(req, env){
   return new Response(b64encodeStd(enc.ct)+"."+b64encodeStd(enc.tag), {headers:{"Content-Type":"text/plain", ...CORS}});
 }
 
+// ---- PaidLoader protocol: POST /paidconnect (plain form + plain JSON) ----
+// Req: game=PUBG&user_key=<KEY>&serial=<SER> ; Res success: {"status":true,"data":{modname,mod_status,credit,token,device,EXP,rng}}
+// Token = md5("PUBG-<user_key>-<serial>-<SECRET_SUFFIX>") ; Failure: {"status":false,"reason":"..."}
+async function handlePaidConnect(req, env){
+  let user_key="", serial="", game="";
+  const ct=req.headers.get("Content-Type")||"";
+  if(ct.includes("application/x-www-form-urlencoded")||ct.includes("multipart/form-data")){
+    const form=await req.formData();
+    user_key=String(form.get("user_key")||"").trim();
+    serial=String(form.get("serial")||"").trim();
+    game=String(form.get("game")||"").trim();
+  } else {
+    try{ const body=await req.json(); user_key=String(body.user_key||body.key||"").trim(); serial=String(body.serial||body.hwid||"").trim(); game=String(body.game||"").trim(); }catch(e){}
+  }
+  const fail=(reason)=>json({status:false, reason});
+  if(game!=="PUBG") return fail("USER OR GAME NOT REGISTERED");
+  if(!user_key||!serial) return fail("Bad Parameter");
+  if(!env.DB) return fail("Server DB not configured");
+  if(!env.SECRET_SUFFIX) return fail("Server secret not configured");
+  const row=await env.DB.prepare("SELECT * FROM keys WHERE license_key = ?").bind(user_key).first();
+  if(!row) return fail("USER OR GAME NOT REGISTERED");
+  if(row.status!=="active") return fail("Key blocked");
+  const now=nowSec();
+  if(row.expiry_ts<=now) return fail("Key expired on "+fmtEXP(row.expiry_ts));
+  const devs=await env.DB.prepare("SELECT serial FROM key_devices WHERE key_id = ?").bind(row.id).all();
+  const serials=(devs.results||[]).map((d)=>d.serial);
+  if(!serials.includes(serial)){
+    if(serials.length>=row.max_devices) return fail("Max devices reached");
+    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen) VALUES (?, ?, ?, ?)").bind(row.id, serial, now, now).run();
+  } else {
+    await env.DB.prepare("UPDATE key_devices SET last_seen = ? WHERE key_id = ? AND serial = ?").bind(now, row.id, serial).run();
+  }
+  await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
+  const token=md5(`PUBG-${user_key}-${serial}-${env.SECRET_SUFFIX}`);
+  const EXP=fmtEXP(row.expiry_ts);
+  return json({status:true, data:{modname:"ERIIC", mod_status:"MOD STATUS - SAFE", credit:"ERIIC", token, device:String(row.max_devices||100), EXP, rng:now}});
+}
+
 // ---------------- Loader verify (unchanged format) ----------------
 async function handleVerify(req, env) {
   let user_key = "", serial = "";
@@ -533,6 +571,10 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     try {
       if (url.pathname === "/" || url.pathname === "/health") return json({ ok: true, service: "xsilent-key-panel", time: fmtEXP(nowSec()) });
+      if (url.pathname === "/paidconnect") {
+        if (req.method !== "POST") return json({ status: false, reason: "POST required" });
+        return await handlePaidConnect(req, env);
+      }
       if (url.pathname === "/btconnect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleBtConnect(req, env);
