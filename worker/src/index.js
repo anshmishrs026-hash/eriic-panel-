@@ -257,6 +257,57 @@ async function handleBtConnect(req, env){
   return new Response(b64encodeStd(enc.ct)+"."+b64encodeStd(enc.tag), {headers:{"Content-Type":"text/plain", ...CORS}});
 }
 
+// ---- VVIP Guest Check2 protocol: POST /c2connect ----
+// Req body: b64( AES128-CBC( b64( AES128-CBC( "game=PUBG&user_key=<KEY>&serial=<SER2>" ) ) ) )
+//   key="FjQ0N6EtuitlFOsL" iv="boMQSYdRtzUP3isv" (static, captured from libfraction Check2)
+// Res body: b64( AES128-CBC( b64( innerJSON ) ) ), inner={"status":true,"data":{"token":md5("PUBG-<key>-<ser2>-<SECRET_SUFFIX>"),"rng":<now_ms>,"EXP":"<fmt>","device":"100"}}
+// Guest serial (SER2) is a second device id derived inside guest; host login already enforced max_devices, so here we only record it.
+async function c2Crypt(mode, dataBytes){
+  const key=await crypto.subtle.importKey("raw", new TextEncoder().encode("FjQ0N6EtuitlFOsL"), {name:"AES-CBC"}, false, [mode]);
+  const iv=new TextEncoder().encode("boMQSYdRtzUP3isv");
+  if(mode==="decrypt") return new Uint8Array(await crypto.subtle.decrypt({name:"AES-CBC", iv}, key, dataBytes));
+  return new Uint8Array(await crypto.subtle.encrypt({name:"AES-CBC", iv}, key, dataBytes));
+}
+async function handleC2Connect(req, env){
+  const bodyText=(await req.text()).trim();
+  async function encResp(obj){
+    const innerB64=b64encodeStd(new TextEncoder().encode(JSON.stringify(obj)));
+    const ct=await c2Crypt("encrypt", new TextEncoder().encode(innerB64));
+    return new Response(b64encodeStd(ct), {headers:{"Content-Type":"text/plain", ...CORS}});
+  }
+  const fail=async(reason)=>encResp({status:false, reason});
+  let plainForm="";
+  try{
+    const layer1=await c2Crypt("decrypt", b64decodeStd(bodyText));
+    const layer0=await c2Crypt("decrypt", b64decodeStd(new TextDecoder().decode(layer1)));
+    plainForm=new TextDecoder().decode(layer0);
+  }catch(e){ return fail("Decrypt Failed"); }
+  const params=new URLSearchParams(plainForm);
+  const user_key=String(params.get("user_key")||"").trim();
+  const serial=String(params.get("serial")||"").trim();
+  const game=String(params.get("game")||"").trim();
+  if(game!=="PUBG") return fail("USER OR GAME NOT REGISTERED");
+  if(!user_key||!serial) return fail("Bad Parameter");
+  if(!env.DB) return fail("Server DB not configured");
+  if(!env.SECRET_SUFFIX) return fail("Server secret not configured");
+  const row=await env.DB.prepare("SELECT * FROM keys WHERE license_key = ?").bind(user_key).first();
+  if(!row) return fail("USER OR GAME NOT REGISTERED");
+  if(row.status!=="active") return fail("Key blocked");
+  const now=nowSec();
+  if(row.expiry_ts<=now) return fail("Key expired on "+fmtEXP(row.expiry_ts));
+  const devs=await env.DB.prepare("SELECT serial FROM key_devices WHERE key_id = ?").bind(row.id).all();
+  const serials=(devs.results||[]).map((d)=>d.serial);
+  if(!serials.includes(serial)){
+    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen) VALUES (?, ?, ?, ?)").bind(row.id, serial, now, now).run();
+  } else {
+    await env.DB.prepare("UPDATE key_devices SET last_seen = ? WHERE key_id = ? AND serial = ?").bind(now, row.id, serial).run();
+  }
+  await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
+  const token=md5(`PUBG-${user_key}-${serial}-${env.SECRET_SUFFIX}`);
+  const EXP=fmtEXP(row.expiry_ts);
+  return encResp({status:true, data:{token, rng:Date.now(), EXP, exp:row.expiry_ts, expiry:row.expiry_ts, device:String(row.max_devices||100), modname:"ERIIC", mod_status:"MOD STATUS - SAFE", credit:"ERIIC"}});
+}
+
 // ---------------- Loader verify (unchanged format) ----------------
 async function handleVerify(req, env) {
   let user_key = "", serial = "";
@@ -533,6 +584,10 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     try {
       if (url.pathname === "/" || url.pathname === "/health") return json({ ok: true, service: "xsilent-key-panel", time: fmtEXP(nowSec()) });
+      if (url.pathname === "/c2connect") {
+        if (req.method !== "POST") return json({ status: false, reason: "POST required" });
+        return await handleC2Connect(req, env);
+      }
       if (url.pathname === "/btconnect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleBtConnect(req, env);
