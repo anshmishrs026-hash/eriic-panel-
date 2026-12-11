@@ -251,7 +251,7 @@ async function handleBtConnect(req, env){
   await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
   const token=md5(`PUBGNR-${user_key}-${serial}-FractionLoader123`);
   const EXP=fmtEXP(row.expiry_ts);
-  const fields={status:true, token, rng:now, EXP, exp:row.expiry_ts, expiry:row.expiry_ts, time:now, ALL_IAS:"ERIIC", LOGO:"", telegram:"https://t.me/eriic", URL:"", VERSION:"1.0", gameVer:"4.7", license:user_key, appVer:"1.0", appCrc:"", AppSha:BT_APP_SHA};
+  const fields={status:true, token, rng:now, EXP, exp:row.expiry_ts, expiry:row.expiry_ts, time:now, ALL_IAS:"ERIIC", LOGO:"", telegram:"https://t.me/eriic", URL:"", VERSION:"1.0", gameVer:"4.7.0", license:user_key, appVer:"1.0", appCrc:"", AppSha:BT_APP_SHA};
   const obj={...fields, data:{...fields}};
   const enc=await btGcmEncrypt(skey, siv, new TextEncoder().encode(JSON.stringify(obj)));
   return new Response(b64encodeStd(enc.ct)+"."+b64encodeStd(enc.tag), {headers:{"Content-Type":"text/plain", ...CORS}});
