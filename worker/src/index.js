@@ -7,7 +7,7 @@ import { md5 } from "./md5.js";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Loader-Key",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Loader-Key, X-Enc-Key",
 };
 const LIFETIME_TS = 4102444799; // 2099-12-31 23:59:59 UTC
 
@@ -161,6 +161,100 @@ function failResp(reason) {
   const data = { token: "", rng: n, EXP: "", exp: 0, expiry: 0, time: n, timestamp: n, ts: n };
   const inner = { status: false, reason, token: "", rng: n, EXP: "", exp: 0, expiry: 0, time: n, timestamp: n, ts: n, code: 0, data };
   return json({ status: false, token: "", rng: n, EXP: "", exp: 0, expiry: 0, time: n, timestamp: n, ts: n, code: 0, reason, fckyou: fckyouEnc(inner), data });
+}
+
+// ---- BT-AIM (FractionLoader) encrypted protocol: POST /btconnect ----
+// Request:  X-Enc-Key = b64(RSA-PKCS1v1.5("<sessionKey32>:<sessionIv16>")), body = b64(ct)+"."+b64(tag) [AES-256-GCM, key/iv = ASCII session strings]
+// Plaintext: game=PUBGNR&user_key=<KEY>&serial=<SER> ; Response: same dot-format, JSON plaintext (status/data/token/rng/EXP/...)
+// Token = md5("PUBGNR-<user_key>-<serial>-FractionLoader123") ; Secrets: BT_RSA_N/D/P/Q/DP/DQ/QINV (hex)
+const BT_APP_SHA = "1E08A903AEF9C3A721510B64EC764D01D3D094EB954161B62544EA8F187B5953";
+const BT_RSA_FALLBACK = { n:"b69634b27681152d4772430aebda85fccdfc254a5aa5a1ab24f97a029cce2d259e56ff29ee649ee3ee27ec46da763845966cabde059b058f156409575e1ea6751c611b7dcc89a4efd0803d8a5f4f7f0d3cd2166253b7a059b62202691c9e19481e22e2115d1148d2db9241d57c92072fada280741de8e8299b431e6d991c5aabbb3112ea5ea7c27274be18fd594df236fa74a5248e5387deb5188e04290e215ca008ea891a8ef0ae5746efd9d12d60090c60fb0debdaaad6875dd7df591155b073f5306fa615a6c93e5e6d8523e4af7cfb4302f12ec8200fb3bb9e7a50c3264600a1158567fb503003765dbcc15a12519ea1cccfc427a489d4d96be797d3ee17", d:"fc4d1304883c56c6fab329712df808ae0cf51f925f3000f63d617ef79d3649ac71e04537ebf39e9bd7bbd303155dc6e461b848c5c37933754459b78ec2c017c43c32f38a21d911d1508be47e10b6091a81b0ccbd92716b628c0af2c9cc81aaedbcb6f72c872e1b3343b616c2aa201f4e02e14a1f2a356c9a11b1ed9a04b8e98f8bb99de707ab573711f2449b4e2607e3c8dbda20ea4b45edd9497b25d8fa719383a232e243a469a91359b8f5ba473628454472d8cc4f6b7e0f5d605d802860e7c31aaff0007b6a776926b94040b18a1c4f75c83a9ea85c7b55b8563f90c8def9becd589b3f04ba8c1e00604af1dae6c82b92e340dc15b5519e37c3724e11e01", p:"ef7b9c3fdb3a96f2055cef226d63f092f0ee08563417e0356bf50f984cd4300e5f1c66c79b405a30a817ac936055c7a03e4b80f9970482e7428a4d2e470bd437bce57e8437ed5eeb857be3d0d70bb707009f939c042a82903c9885e4fa62036b0f52a858154e6480536a277e312b201f85544bbf57020bddce2f9259426756d7", q:"c32e04c6a16832a4240020970624be215dd5c18aad2659e2bac7b5d45fd80925c221020645efd6dc21e11233d79cd73c218abc083654193dfba859226a1cc034682c7f69c1702a3b9046207af7502a5af32b6b373477a2d316be04e2d759c3af41cb8e59f16e8599ba24d258621f7f9333474f9e166c495182ed99644f9f7ac1", dp:"8890389dc16a3bc16f857b686a70df332be8d120373c96426079b296ead8e53e8cc629661206346822b2bd5a9d48cd3977cc9e93b5a680ef57667e74b156f181875a6737069d79cf5ca3355a5606fc2c2612d99dd2525b79dcd42d265211aa5956b790000ac65551483ff49d65746e310b5af286fe1ad0a17f7e693a353fb0a9", dq:"661cba54ecf6e59fa85204bade74f49fe246c5d5f6969cea18cc091e0df2a97e7e9ce44141efa39a51833e11af5917e616aa4d8b8258e747dd548b258d1c739637762846bcf420b43edbe17c53cd360b9532ff09c7c25b86525ca193c814e762d66a579448d288c50f74da33714a87650cabdf4496f89a3731e77a9bd7685941", qinv:"dd6c7258748868b46471a7ee3db8b7a79608b120fbd5461874694e82cb2d0f80d34fbaf3a6be76c988231182dfc589790cffa76397723ff7358501afec878096ab9e2e759522f5268d45adcf5e0f8b09f56cb5d53e25e47521906f0cec08d89e81c2cc9887fefaa2532ea4903c944c467ff1e924668097fd3a168bc5222cba05" };
+
+function b64decodeStd(s){ s=String(s).trim().replace(/\s+/g,""); while(s.length%4) s+="="; const bin=atob(s); const a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); return a; }
+function b64encodeStd(bytes){ let bin=""; for(let i=0;i<bytes.length;i+=8192) bin+=String.fromCharCode.apply(null, bytes.subarray(i,i+8192)); return btoa(bin); }
+function btModPow(base, exp, mod){ let r=1n; base%=mod; while(exp>0n){ if(exp&1n) r=(r*base)%mod; base=(base*base)%mod; exp>>=1n; } return r; }
+function btBytesToBigInt(b){ let v=0n; for(const x of b) v=(v<<8n)|BigInt(x); return v; }
+function btBigIntToBytes(v,len){ const out=new Uint8Array(len); for(let i=len-1;i>=0;i--){ out[i]=Number(v&0xffn); v>>=8n; } return out; }
+function btRsaDecrypt(env, ctBytes){
+  const _n=env.BT_RSA_N||BT_RSA_FALLBACK.n, _d=env.BT_RSA_D||BT_RSA_FALLBACK.d;
+  const N=BigInt("0x"+_n), D=BigInt("0x"+_d);
+  const c=btBytesToBigInt(ctBytes);
+  let m;
+  const _p=env.BT_RSA_P||BT_RSA_FALLBACK.p, _q=env.BT_RSA_Q||BT_RSA_FALLBACK.q, _dp=env.BT_RSA_DP||BT_RSA_FALLBACK.dp, _dq=env.BT_RSA_DQ||BT_RSA_FALLBACK.dq, _qi=env.BT_RSA_QINV||BT_RSA_FALLBACK.qinv;
+  if(_n && _d && _p && _q && _dp && _dq && _qi){
+    const P=BigInt("0x"+_p), Q=BigInt("0x"+_q);
+    const DP=BigInt("0x"+_dp), DQ=BigInt("0x"+_dq), QINV=BigInt("0x"+_qi);
+    const m1=btModPow(c%P, DP, P), m2=btModPow(c%Q, DQ, Q);
+    let h=(m1-m2)%P; if(h<0n) h+=P; h=(h*QINV)%P;
+    m=m2+h*Q;
+  } else { m=btModPow(c, D, N); }
+  const em=btBigIntToBytes(m,256);
+  if(em[0]!==0||em[1]!==2) throw new Error("rsa padding");
+  let sep=-1; for(let i=2;i<em.length;i++){ if(em[i]===0){ sep=i; break; } }
+  if(sep<0) throw new Error("rsa sep");
+  return em.slice(sep+1);
+}
+async function btAesKey(kStr, ivStr){
+  return crypto.subtle.importKey("raw", new TextEncoder().encode(kStr), {name:"AES-GCM"}, false, ["decrypt","encrypt"]);
+}
+async function btGcmDecrypt(kStr, ivStr, ct, tag){
+  const key=await btAesKey(kStr, ivStr);
+  const combined=new Uint8Array(ct.length+tag.length); combined.set(ct); combined.set(tag, ct.length);
+  const pt=await crypto.subtle.decrypt({name:"AES-GCM", iv:new TextEncoder().encode(ivStr), tagLength:128}, key, combined);
+  return new Uint8Array(pt);
+}
+async function btGcmEncrypt(kStr, ivStr, ptBytes){
+  const key=await btAesKey(kStr, ivStr);
+  const ctTag=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv:new TextEncoder().encode(ivStr), tagLength:128}, key, ptBytes));
+  return { ct: ctTag.slice(0, ctTag.length-16), tag: ctTag.slice(ctTag.length-16) };
+}
+async function handleBtConnect(req, env){
+  const encHeader=req.headers.get("X-Enc-Key")||"";
+  const bodyText=(await req.text()).trim();
+  let sess=null;
+  try{ sess=new TextDecoder().decode(btRsaDecrypt(env, b64decodeStd(encHeader))); }catch(e){ sess=null; }
+  async function replyFail(reason){
+    if(!sess) return new Response("Server Fetch Failed", {headers:{"Content-Type":"text/plain", ...CORS}});
+    const parts=sess.split(":");
+    if(parts.length!==2||parts[0].length!==32||parts[1].length!==16) return new Response("Server Fetch Failed", {headers:{"Content-Type":"text/plain", ...CORS}});
+    const enc=await btGcmEncrypt(parts[0], parts[1], new TextEncoder().encode(JSON.stringify({status:false, reason})));
+    return new Response(b64encodeStd(enc.ct)+"."+b64encodeStd(enc.tag), {headers:{"Content-Type":"text/plain", ...CORS}});
+  }
+  if(!sess) return replyFail("Bad session");
+  const sp=sess.split(":");
+  if(sp.length!==2||sp[0].length!==32||sp[1].length!==16) return replyFail("Bad session");
+  const skey=sp[0], siv=sp[1];
+  const dot=bodyText.indexOf(".");
+  if(dot<0) return replyFail("Bad Parameter");
+  let ptBytes;
+  try{ ptBytes=await btGcmDecrypt(skey, siv, b64decodeStd(bodyText.slice(0,dot)), b64decodeStd(bodyText.slice(dot+1))); }catch(e){ return replyFail("Decrypt Failed"); }
+  const params=new URLSearchParams(new TextDecoder().decode(ptBytes));
+  const user_key=String(params.get("user_key")||"").trim();
+  const serial=String(params.get("serial")||"").trim();
+  const game=String(params.get("game")||"").trim();
+  if(game!=="PUBGNR") return replyFail("USER OR GAME NOT REGISTERED");
+  if(!user_key||!serial) return replyFail("Bad Parameter");
+  if(!env.DB) return replyFail("Server DB not configured");
+  const row=await env.DB.prepare("SELECT * FROM keys WHERE license_key = ?").bind(user_key).first();
+  if(!row) return replyFail("USER OR GAME NOT REGISTERED");
+  if(row.status!=="active") return replyFail("Key blocked");
+  const now=nowSec();
+  if(row.expiry_ts<=now) return replyFail("Key expired on "+fmtEXP(row.expiry_ts));
+  const devs=await env.DB.prepare("SELECT serial FROM key_devices WHERE key_id = ?").bind(row.id).all();
+  const serials=(devs.results||[]).map((d)=>d.serial);
+  if(!serials.includes(serial)){
+    if(serials.length>=row.max_devices) return replyFail("Max devices reached");
+    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen) VALUES (?, ?, ?, ?)").bind(row.id, serial, now, now).run();
+  } else {
+    await env.DB.prepare("UPDATE key_devices SET last_seen = ? WHERE key_id = ? AND serial = ?").bind(now, row.id, serial).run();
+  }
+  await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
+  const token=md5(`PUBGNR-${user_key}-${serial}-FractionLoader123`);
+  const EXP=fmtEXP(row.expiry_ts);
+  const fields={status:true, token, rng:now, EXP, exp:row.expiry_ts, expiry:row.expiry_ts, time:now, ALL_IAS:"ERIIC", LOGO:"", telegram:"https://t.me/eriic", URL:"", VERSION:"1.0", gameVer:"4.7", license:user_key, appVer:"1.0", appCrc:"", AppSha:BT_APP_SHA};
+  const obj={...fields, data:{...fields}};
+  const enc=await btGcmEncrypt(skey, siv, new TextEncoder().encode(JSON.stringify(obj)));
+  return new Response(b64encodeStd(enc.ct)+"."+b64encodeStd(enc.tag), {headers:{"Content-Type":"text/plain", ...CORS}});
 }
 
 // ---------------- Loader verify (unchanged format) ----------------
@@ -431,12 +525,18 @@ async function handleAdmin(req, env, url) {
   return json({ ok: false, error: "Not found: " + path }, 404);
 }
 
+
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     try {
       if (url.pathname === "/" || url.pathname === "/health") return json({ ok: true, service: "xsilent-key-panel", time: fmtEXP(nowSec()) });
+      if (url.pathname === "/btconnect") {
+        if (req.method !== "POST") return json({ status: false, reason: "POST required" });
+        return await handleBtConnect(req, env);
+      }
       if (url.pathname === "/server" || url.pathname === "/api/verify") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleVerify(req, env);
