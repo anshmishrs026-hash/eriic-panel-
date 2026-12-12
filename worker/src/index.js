@@ -23,6 +23,18 @@ function fmtEXP(ts) {
   // otherwise loader timer hits 0 five-and-a-half hours early while panel still sees key valid.
   return new Date(ts * 1000 + 19800000).toISOString().slice(0, 19).replace("T", " ");
 }
+const cleanModel = (v) => String(v || "").trim().replace(/\s+/g, " ").slice(0, 80);
+let _colsEnsured = false;
+async function ensureDeviceCols(env) {
+  if (_colsEnsured || !env.DB) return;
+  try {
+    const info = await env.DB.prepare("PRAGMA table_info(key_devices)").all();
+    const cols = new Set((info.results || []).map((r) => r.name));
+    if (!cols.has("model")) await env.DB.prepare("ALTER TABLE key_devices ADD COLUMN model TEXT").run();
+    if (!cols.has("source")) await env.DB.prepare("ALTER TABLE key_devices ADD COLUMN source TEXT").run();
+  } catch (e) { /* ignore — migration 0003 bhi chalega */ }
+  _colsEnsured = true;
+}
 function b64url(bytes) {
   let s = "";
   const arr = new Uint8Array(bytes);
@@ -116,6 +128,7 @@ function genReferral() {
   return s;
 }
 async function listKeys(env) {
+  await ensureDeviceCols(env);
   const { results } = await env.DB.prepare(
     `SELECT k.*, a.username AS created_by_name, GROUP_CONCAT(d.serial) AS devices
      FROM keys k
@@ -125,12 +138,12 @@ async function listKeys(env) {
   ).all();
   // Har device ka pura info (serial + pehli login + last login) panel ko bhejna hai
   const devRes = await env.DB.prepare(
-    "SELECT key_id, serial, first_seen, last_seen FROM key_devices ORDER BY first_seen ASC"
+    "SELECT key_id, serial, first_seen, last_seen, model, source FROM key_devices ORDER BY first_seen ASC"
   ).all();
   const byKey = new Map();
   for (const d of (devRes.results || [])) {
     if (!byKey.has(d.key_id)) byKey.set(d.key_id, []);
-    byKey.get(d.key_id).push({ serial: d.serial, first_seen: d.first_seen, last_seen: d.last_seen });
+    byKey.get(d.key_id).push({ serial: d.serial, first_seen: d.first_seen, last_seen: d.last_seen, model: d.model || "", source: d.source || "" });
   }
   return (results || []).map((r) => ({
     ...r,
@@ -233,6 +246,7 @@ async function handleBtConnect(req, env){
   const params=new URLSearchParams(new TextDecoder().decode(ptBytes));
   const user_key=String(params.get("user_key")||"").trim();
   const serial=String(params.get("serial")||"").trim();
+  const _model=cleanModel(params.get("model")||params.get("device_model")||params.get("device_name")||params.get("brand")||"");
   const game=String(params.get("game")||"").trim();
   if(game!=="PUBGNR") return replyFail("USER OR GAME NOT REGISTERED");
   if(!user_key||!serial) return replyFail("Bad Parameter");
@@ -242,13 +256,14 @@ async function handleBtConnect(req, env){
   if(row.status!=="active") return replyFail("Key blocked");
   const now=nowSec();
   if(row.expiry_ts<=now) return replyFail("Key expired on "+fmtEXP(row.expiry_ts));
+  await ensureDeviceCols(env);
   const devs=await env.DB.prepare("SELECT serial FROM key_devices WHERE key_id = ?").bind(row.id).all();
   const serials=(devs.results||[]).map((d)=>d.serial);
   if(!serials.includes(serial)){
     if(serials.length>=row.max_devices) return replyFail("Max devices reached");
-    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen) VALUES (?, ?, ?, ?)").bind(row.id, serial, now, now).run();
+    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen, model, source) VALUES (?, ?, ?, ?, ?, ?)").bind(row.id, serial, now, now, _model || null, "bt-aim").run();
   } else {
-    await env.DB.prepare("UPDATE key_devices SET last_seen = ? WHERE key_id = ? AND serial = ?").bind(now, row.id, serial).run();
+    await env.DB.prepare("UPDATE key_devices SET last_seen = ?, model = COALESCE(NULLIF(?, ''), model), source = COALESCE(NULLIF(?, ''), source) WHERE key_id = ? AND serial = ?").bind(now, _model, "bt-aim", row.id, serial).run();
   }
   await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
   const token=md5(`PUBGNR-${user_key}-${serial}-FractionLoader123`);
@@ -287,6 +302,7 @@ async function handleC2Connect(req, env){
   const params=new URLSearchParams(plainForm);
   const user_key=String(params.get("user_key")||"").trim();
   const serial=String(params.get("serial")||"").trim();
+  const _model=cleanModel(params.get("model")||params.get("device_model")||params.get("device_name")||params.get("brand")||"");
   const game=String(params.get("game")||"").trim();
   // guest may send game variant (PUBG/BGMI/...): accept any, token prefix mirrors received game
   if(!user_key||!serial) return fail("Bad Parameter");
@@ -297,12 +313,13 @@ async function handleC2Connect(req, env){
   if(row.status!=="active") return fail("Key blocked");
   const now=nowSec();
   if(row.expiry_ts<=now) return fail("Key expired on "+fmtEXP(row.expiry_ts));
+  await ensureDeviceCols(env);
   const devs=await env.DB.prepare("SELECT serial FROM key_devices WHERE key_id = ?").bind(row.id).all();
   const serials=(devs.results||[]).map((d)=>d.serial);
   if(!serials.includes(serial)){
-    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen) VALUES (?, ?, ?, ?)").bind(row.id, serial, now, now).run();
+    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen, model, source) VALUES (?, ?, ?, ?, ?, ?)").bind(row.id, serial, now, now, _model || null, "vvip-guest").run();
   } else {
-    await env.DB.prepare("UPDATE key_devices SET last_seen = ? WHERE key_id = ? AND serial = ?").bind(now, row.id, serial).run();
+    await env.DB.prepare("UPDATE key_devices SET last_seen = ?, model = COALESCE(NULLIF(?, ''), model), source = COALESCE(NULLIF(?, ''), source) WHERE key_id = ? AND serial = ?").bind(now, _model, "vvip-guest", row.id, serial).run();
   }
   await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
   const gprefix=game||"PUBG";
@@ -313,17 +330,19 @@ async function handleC2Connect(req, env){
 
 // ---------------- Loader verify (unchanged format) ----------------
 async function handleVerify(req, env) {
-  let user_key = "", serial = "";
+  let user_key = "", serial = "", model = "";
   const ct = req.headers.get("Content-Type") || "";
   if (ct.includes("application/x-www-form-urlencoded") || ct.includes("multipart/form-data")) {
     const form = await req.formData();
     user_key = String(form.get("user_key") || "").trim();
     serial = String(form.get("serial") || "").trim();
+    model = String(form.get("model") || form.get("device_model") || form.get("device_name") || form.get("brand") || "").trim().replace(/\s+/g, " ").slice(0, 80);
   } else {
     try {
       const body = await req.json();
       user_key = String(body.user_key || body.key || "").trim();
       serial = String(body.serial || body.hwid || "").trim();
+      model = String(body.model || body.device_model || body.device_name || body.brand || "").trim().replace(/\s+/g, " ").slice(0, 80);
     } catch { /* ignore */ }
   }
   if (env.LOADER_KEY && req.headers.get("X-Loader-Key") && req.headers.get("X-Loader-Key") !== env.LOADER_KEY) {
@@ -339,13 +358,14 @@ async function handleVerify(req, env) {
   const now = nowSec();
   if (row.expiry_ts <= now) return failResp("Key expired on " + fmtEXP(row.expiry_ts));
 
+  await ensureDeviceCols(env);
   const devs = await env.DB.prepare("SELECT serial FROM key_devices WHERE key_id = ?").bind(row.id).all();
   const serials = (devs.results || []).map((d) => d.serial);
   if (!serials.includes(serial)) {
     if (serials.length >= row.max_devices) return failResp("Max devices reached");
-    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen) VALUES (?, ?, ?, ?)").bind(row.id, serial, now, now).run();
+    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen, model, source) VALUES (?, ?, ?, ?, ?, ?)").bind(row.id, serial, now, now, model || null, "xsilent").run();
   } else {
-    await env.DB.prepare("UPDATE key_devices SET last_seen = ? WHERE key_id = ? AND serial = ?").bind(now, row.id, serial).run();
+    await env.DB.prepare("UPDATE key_devices SET last_seen = ?, model = COALESCE(NULLIF(?, ''), model), source = COALESCE(NULLIF(?, ''), source) WHERE key_id = ? AND serial = ?").bind(now, model, "xsilent", row.id, serial).run();
   }
   await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
 
@@ -529,7 +549,7 @@ async function handleAdmin(req, env, url) {
 
   if (path === "/api/keys" && req.method === "POST") {
     const body = await req.json().catch(() => ({}));
-    const days = Number(body.days ?? 30);
+    const seconds = body.seconds !== undefined ? Math.floor(Number(body.seconds)) : Math.floor(Number(body.days ?? 30) * 86400);
     const maxDevices = Math.min(10, Math.max(1, parseInt(body.maxDevices || "1", 10) || 1));
     const note = String(body.note || "").slice(0, 120);
     let license_key = String(body.license_key || "").trim().toUpperCase();
@@ -538,7 +558,7 @@ async function handleAdmin(req, env, url) {
     const exist = await env.DB.prepare("SELECT id FROM keys WHERE license_key = ?").bind(license_key).first();
     if (exist) return json({ ok: false, error: "Ye key pehle se exist karti hai" }, 400);
     const now = nowSec();
-    const expiry_ts = days <= 0 ? LIFETIME_TS : now + days * 86400;
+    const expiry_ts = (!isFinite(seconds) || seconds <= 0) ? LIFETIME_TS : now + Math.max(60, seconds);
     const res = await env.DB.prepare(
       "INSERT INTO keys (license_key, note, status, max_devices, created_at, expiry_ts, created_by) VALUES (?, ?, 'active', ?, ?, ?, ?)"
     ).bind(license_key, note, maxDevices, now, expiry_ts, admin.id).run();
@@ -558,11 +578,11 @@ async function handleAdmin(req, env, url) {
     if (action === "reset-device") await env.DB.prepare("DELETE FROM key_devices WHERE key_id=?").bind(id).run();
     if (action === "renew") {
       const body = await req.json().catch(() => ({}));
-      const days = Number(body.days ?? 30);
+      const seconds = body.seconds !== undefined ? Math.floor(Number(body.seconds)) : Math.floor(Number(body.days ?? 30) * 86400);
       const row = await env.DB.prepare("SELECT expiry_ts FROM keys WHERE id=?").bind(id).first();
       if (!row) return json({ ok: false, error: "Key nahi mili" }, 404);
       const base = Math.max(nowSec(), row.expiry_ts);
-      const expiry_ts = days <= 0 ? LIFETIME_TS : base + days * 86400;
+      const expiry_ts = (!isFinite(seconds) || seconds <= 0) ? LIFETIME_TS : base + Math.max(60, seconds);
       await env.DB.prepare("UPDATE keys SET expiry_ts=?, status='active' WHERE id=?").bind(expiry_ts, id).run();
       return json({ ok: true, expiry_ts, EXP: fmtEXP(expiry_ts) });
     }
