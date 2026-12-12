@@ -19,7 +19,9 @@ function json(data, status = 200) {
 }
 const nowSec = () => Math.floor(Date.now() / 1000);
 function fmtEXP(ts) {
-  return new Date(ts * 1000).toISOString().slice(0, 19).replace("T", " ");
+  // Loaders parse EXP as device-local time (IST audience) — send IST wall-clock, not UTC,
+  // otherwise loader timer hits 0 five-and-a-half hours early while panel still sees key valid.
+  return new Date(ts * 1000 + 19800000).toISOString().slice(0, 19).replace("T", " ");
 }
 function b64url(bytes) {
   let s = "";
