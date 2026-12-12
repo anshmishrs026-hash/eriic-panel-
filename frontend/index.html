@@ -4,61 +4,139 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ERIIC PANEL</title>
-<link rel="icon" href="data:image/jpeg;base64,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">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>&#128273;</text></svg>">
 <style>
   *{box-sizing:border-box} html{scroll-behavior:smooth}
-  body{margin:0;font-family:'Segoe UI',system-ui,Roboto,Arial,sans-serif;color:#e6edf3;min-height:100vh;
-    background:radial-gradient(900px 500px at 15% -10%,#1e3a8a33,transparent 60%),radial-gradient(800px 450px at 95% -5%,#7c3aed26,transparent 55%),#0b1220}
-  header{position:sticky;top:0;z-index:20;background:linear-gradient(135deg,#0f1c3af2,#13294ff2);backdrop-filter:blur(10px);padding:14px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #26365c;flex-wrap:wrap;gap:8px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
-  h1{font-size:20px;margin:0;letter-spacing:.5px}
-  .subtitle{font-size:11px;color:#8ea6cf;letter-spacing:2px;text-transform:uppercase;margin-top:2px}
-  .badge{font-size:12px;padding:4px 11px;border-radius:20px;background:#14532d;color:#bbf7d0;border:1px solid #22c55e55;font-weight:600}
-  .badge.demo{background:#713f12;color:#fde68a;border-color:#f59e0b55} .badge.user{background:#1e3a8a;color:#bfdbfe;border-color:#3b82f655}
-  #clock{font-size:12px;color:#9fb3d8;border:1px solid #26365c;background:#0b1220;border-radius:20px;padding:4px 11px}
+  body{margin:0;font-family:'Segoe UI',system-ui,Roboto,Arial,sans-serif;color:#1f2937;min-height:100vh;
+    background:linear-gradient(180deg,rgba(255,255,255,.50) 0%,rgba(255,255,255,.78) 45%,rgba(248,250,252,.94) 100%),#f8fafc}
+  .bgScene{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
+  .bgScene svg{width:100%;height:100%;display:block}
+  header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.82);backdrop-filter:blur(12px);padding:12px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e5e7eb;flex-wrap:wrap;gap:8px;box-shadow:0 4px 20px rgba(99,102,241,.10)}
+  h1{font-size:21px;margin:0;letter-spacing:.5px;display:flex;align-items:center;gap:10px}
+  .logoMark{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#ec4899);display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:17px;box-shadow:0 4px 14px rgba(236,72,153,.35);flex:none}
+  .gradText{background:linear-gradient(90deg,#4f46e5,#db2777);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .subtitle{font-size:10px;color:#9ca3af;letter-spacing:2.5px;text-transform:uppercase;margin-top:1px}
+  .badge{font-size:12px;padding:4px 11px;border-radius:20px;background:#dcfce7;color:#166534;border:1px solid #86efac;font-weight:600}
+  .badge.demo{background:#fef3c7;color:#92400e;border-color:#fcd34d} .badge.user{background:#eef2ff;color:#3730a3;border-color:#c7d2fe}
+  #clock{font-size:12px;color:#4b5563;border:1px solid #e5e7eb;background:rgba(255,255,255,.8);border-radius:20px;padding:4px 11px}
   main{max-width:1150px;margin:auto;padding:18px}
-  .card{background:linear-gradient(180deg,#12203d,#0d1930);border:1px solid #26365c;border-radius:16px;padding:18px;margin-bottom:18px;box-shadow:0 10px 28px rgba(0,0,0,.35)}
-  .card h2,.card h3{color:#dbeafe}
+  .card{background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border:1px solid #e5e7eb;border-radius:18px;padding:20px;margin-bottom:18px;box-shadow:0 12px 32px rgba(31,41,55,.10)}
+  .card h2,.card h3{color:#111827}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
-  label{font-size:12px;color:#9fb3d8;display:block;margin-bottom:5px;font-weight:600;letter-spacing:.3px}
-  input,select{background:#0a1322;color:#e6edf3;border:1px solid #33497a;border-radius:10px;padding:10px 12px;font-size:14px;transition:border-color .15s,box-shadow .15s}
-  input:focus,select:focus{outline:none;border-color:#3b82f6;box-shadow:0 0 0 3px #3b82f633}
+  label{font-size:12px;color:#6b7280;display:block;margin-bottom:5px;font-weight:600;letter-spacing:.3px}
+  input,select{background:#fff;color:#111827;border:1.5px solid #d1d5db;border-radius:11px;padding:10px 12px;font-size:14px;transition:border-color .15s,box-shadow .15s}
+  input:focus,select:focus{outline:none;border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.18)}
   input[type=number]{-moz-appearance:textfield}
-  button{background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;transition:transform .12s,box-shadow .12s,opacity .12s;box-shadow:0 4px 14px #2563eb33}
-  button:hover{transform:translateY(-1px);box-shadow:0 7px 20px #2563eb44}
+  button{background:linear-gradient(135deg,#6366f1,#db2777);color:#fff;border:0;border-radius:11px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;transition:transform .12s,box-shadow .12s,opacity .12s;box-shadow:0 4px 14px rgba(219,39,119,.22)}
+  button:hover{transform:translateY(-1px);box-shadow:0 7px 20px rgba(219,39,119,.30)}
   button:active{transform:translateY(0)}
-  button.sec{background:#16263f;border:1px solid #33497a;box-shadow:none}
-  button.danger{background:linear-gradient(135deg,#dc2626,#991b1b)}
+  button.sec{background:#fff;color:#374151;border:1.5px solid #d1d5db;box-shadow:none}
+  button.sec:hover{border-color:#6366f1;color:#4f46e5}
+  button.danger{background:linear-gradient(135deg,#ef4444,#b91c1c)}
   button.green{background:linear-gradient(135deg,#22c55e,#15803d)}
   button:disabled{opacity:.5;cursor:not-allowed;transform:none}
-  a{color:#60a5fa;cursor:pointer;text-decoration:none} a:hover{text-decoration:underline}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{padding:10px 8px;border-bottom:1px solid #1e2c4d;text-align:left;vertical-align:top}
-  th{color:#8ea6cf;font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.8px}
-  tbody tr{transition:background .12s} tbody tr:hover{background:#2563eb14}
+  a{color:#4f46e5;cursor:pointer;text-decoration:none;font-weight:600} a:hover{text-decoration:underline}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
+  th,td{padding:10px 8px;border-bottom:1px solid #f3f4f6;text-align:left;vertical-align:top}
+  th{color:#9ca3af;font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.8px}
+  tbody tr{transition:background .12s} tbody tr:hover{background:#eef2ff}
   .mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-all}
   .pill{font-size:11px;padding:3px 10px;border-radius:20px;font-weight:700;letter-spacing:.3px;display:inline-block}
-  .pill.active{background:#14532d;color:#bbf7d0}.pill.expired{background:#713f12;color:#fde68a}.pill.blocked{background:#7f1d1d;color:#fecaca}.pill.unused{background:#14532d;color:#bbf7d0}.pill.used{background:#1e3a8a;color:#bfdbfe}.pill.revoked{background:#713f12;color:#fde68a}.pill.owner{background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff}
+  .pill.active{background:#dcfce7;color:#166534}.pill.expired{background:#fef3c7;color:#92400e}.pill.blocked{background:#fee2e2;color:#991b1b}.pill.unused{background:#dcfce7;color:#166534}.pill.used{background:#e0e7ff;color:#3730a3}.pill.revoked{background:#fef3c7;color:#92400e}.pill.owner{background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff}
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
-  .stat{background:linear-gradient(180deg,#0d1a33,#0a1322);border:1px solid #26365c;border-top:3px solid #3b82f6;border-radius:14px;padding:16px 10px;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+  .stat{background:#fff;border:1px solid #e5e7eb;border-top:4px solid #6366f1;border-radius:16px;padding:16px 10px;text-align:center;box-shadow:0 6px 18px rgba(31,41,55,.07)}
   .stat:nth-child(2){border-top-color:#22c55e}.stat:nth-child(3){border-top-color:#f59e0b}.stat:nth-child(4){border-top-color:#ef4444}
-  .stat b{font-size:26px;display:block;background:linear-gradient(180deg,#fff,#9db8e8);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .small{font-size:12px;color:#9fb3d8}
-  pre{background:#050a14;border:1px solid #26365c;border-radius:10px;padding:10px;overflow:auto;font-size:12px;max-height:240px}
-  .hidden{display:none} #msg,#rmsg{padding:8px 0;color:#fca5a5;white-space:pre-wrap;min-height:18px}
-  .okmsg{color:#86efac!important}
-  .actions button{margin:2px;padding:6px 10px;font-size:12px;border-radius:8px}
+  .stat b{font-size:27px;display:block;background:linear-gradient(90deg,#4f46e5,#db2777);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .small{font-size:12px;color:#6b7280}
+  .hidden{display:none} #msg,#rmsg{padding:8px 0;color:#dc2626;white-space:pre-wrap;min-height:18px}
+  .okmsg{color:#16a34a!important}
+  .actions button{margin:2px;padding:6px 12px;font-size:12px;border-radius:9px}
   .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-  .chip{background:#0a1322;border:1px solid #33497a;color:#9fb3d8;border-radius:20px;padding:5px 12px;font-size:12px;font-weight:600;box-shadow:none}
-  .chip:hover{border-color:#3b82f6;color:#dbeafe;transform:none}
-  .chip.on{background:linear-gradient(135deg,#3b82f6,#1d4ed8);border-color:#3b82f6;color:#fff}
-  #createdBox{background:#052e16;border:1px solid #22c55e66;border-radius:12px;padding:12px;margin-top:12px}
-  ::-webkit-scrollbar{width:9px;height:9px} ::-webkit-scrollbar-thumb{background:#26365c;border-radius:6px} ::-webkit-scrollbar-track{background:transparent}
-  @media(max-width:640px){h1{font-size:17px} main{padding:12px} .card{padding:14px}}
+  .chip{background:#fff;border:1.5px solid #d1d5db;color:#4b5563;border-radius:20px;padding:5px 12px;font-size:12px;font-weight:600;box-shadow:none}
+  .chip:hover{border-color:#6366f1;color:#4f46e5;transform:none}
+  .chip.on{background:linear-gradient(135deg,#6366f1,#db2777);border-color:transparent;color:#fff}
+  #createdBox{background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:12px;margin-top:12px}
+  .keycard{background:rgba(255,255,255,.94);border:1px solid #e5e7eb;border-left:5px solid #6366f1;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 8px 22px rgba(31,41,55,.08)}
+  .keycard.expired{border-left-color:#f59e0b}.keycard.blocked{border-left-color:#ef4444}
+  .kc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .keyname{font-size:16px;color:#111827;word-break:break-all}
+  .kc-meta{font-size:12px;color:#6b7280;margin-top:6px;line-height:1.7}
+  .kc-meta b{color:#374151;font-weight:600}
+  .remain{font-size:11px;padding:3px 10px;border-radius:20px;background:#dcfce7;color:#166534;font-weight:700}
+  .remain.soon{background:#fef3c7;color:#92400e}
+  .kc-devs{margin-top:10px;border-top:1px solid #f3f4f6;padding-top:10px}
+  .devitem{background:#f9fafb;border:1px solid #eef2f7;border-radius:12px;padding:9px 11px;margin-top:6px}
+  .devmodel{font-weight:700;color:#111827;font-size:13px}
+  .devserial{font-size:11px;color:#9ca3af;word-break:break-all;margin-top:2px}
+  .loginWrap{max-width:420px;margin:56px auto}
+  .loginCard{text-align:left}
+  .loginHero{text-align:center;margin-bottom:14px}
+  .loginHero .logoMark{width:64px;height:64px;font-size:26px;margin-bottom:10px}
+  .loginHero h2{margin:0;font-size:26px}
+  .loginHero p{margin:4px 0 0;color:#6b7280;font-size:13px}
+  .bigBtn{width:100%;padding:13px;font-size:15px;margin-top:14px;border-radius:13px}
+  ::-webkit-scrollbar{width:9px;height:9px} ::-webkit-scrollbar-thumb{background:#c7d2fe;border-radius:6px} ::-webkit-scrollbar-track{background:transparent}
+  @media(max-width:640px){h1{font-size:18px} main{padding:12px} .card{padding:15px} .loginWrap{margin:30px auto}}
 </style>
 </head>
 <body>
+<div class="bgScene" aria-hidden="true">
+<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7dd3fc"/><stop offset=".38" stop-color="#c4b5fd"/>
+      <stop offset=".62" stop-color="#f9a8d4"/><stop offset=".82" stop-color="#fdba74"/><stop offset="1" stop-color="#fde68a"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff7ed" stop-opacity=".95"/><stop offset=".35" stop-color="#ffedd5" stop-opacity=".65"/><stop offset="1" stop-color="#ffedd5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b7bb8"/><stop offset="1" stop-color="#6d5ba6"/></linearGradient>
+    <linearGradient id="hillNear" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4c3a75"/><stop offset="1" stop-color="#372a5c"/></linearGradient>
+  </defs>
+  <rect width="1440" height="900" fill="url(#sky)"/>
+  <circle cx="1010" cy="560" r="330" fill="url(#sunGlow)"/>
+  <circle cx="1010" cy="560" r="64" fill="#fff7ed"/>
+  <g fill="#ffffff" opacity=".75">
+    <ellipse cx="240" cy="150" rx="150" ry="34"/><ellipse cx="320" cy="128" rx="110" ry="28"/>
+    <ellipse cx="1080" cy="120" rx="170" ry="36"/><ellipse cx="1180" cy="98" rx="105" ry="26"/>
+    <ellipse cx="640" cy="210" rx="130" ry="26" opacity=".6"/>
+  </g>
+  <g fill="#fecdd3" opacity=".85">
+    <ellipse cx="760" cy="300" rx="120" ry="22"/><ellipse cx="430" cy="330" rx="90" ry="18"/>
+  </g>
+  <g stroke="#475569" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8">
+    <path d="M300 230 q10 -10 20 0 q10 -10 20 0"/><path d="M360 258 q8 -8 16 0 q8 -8 16 0"/><path d="M880 200 q9 -9 18 0 q9 -9 18 0"/>
+  </g>
+  <path d="M0 620 L180 520 L360 600 L560 500 L760 600 L960 510 L1160 600 L1320 530 L1440 600 L1440 900 L0 900 Z" fill="url(#hillFar)" opacity=".9"/>
+  <g fill="#fde68a"><circle cx="520" cy="580" r="3"/><circle cx="545" cy="592" r="2.4"/><circle cx="700" cy="565" r="2.6"/><circle cx="905" cy="575" r="2.4"/><circle cx="1120" cy="585" r="3"/><circle cx="1250" cy="575" r="2.4"/><circle cx="300" cy="585" r="2.4"/></g>
+  <path d="M0 720 Q360 640 720 700 Q1080 760 1440 680 L1440 900 L0 900 Z" fill="url(#hillNear)"/>
+  <g><path d="M1180 900 C1196 800 1206 740 1178 660 C1162 614 1130 600 1106 606 C1092 610 1098 626 1114 634 C1146 650 1168 668 1172 700 C1176 738 1162 820 1150 900 Z" fill="#2b213f"/>
+  <path d="M1176 668 C1140 640 1088 626 1048 638 C1030 644 1038 660 1060 660 C1104 660 1144 672 1176 690 Z" fill="#2b213f"/>
+  <path d="M1184 650 C1224 616 1276 602 1312 616 C1328 622 1320 638 1298 640 C1258 644 1218 654 1188 668 Z" fill="#2b213f"/></g>
+  <g fill="#f9a8d4">
+    <circle cx="1120" cy="590" r="86" fill-opacity=".92"/><circle cx="1236" cy="560" r="96" fill-opacity=".95"/>
+    <circle cx="1312" cy="610" r="74" fill-opacity=".9"/><circle cx="1180" cy="522" r="66" fill-opacity=".9"/>
+    <circle cx="1248" cy="642" r="70" fill-opacity=".85"/><circle cx="1064" cy="640" r="58" fill-opacity=".85"/>
+  </g>
+  <g fill="#fbcfe8">
+    <circle cx="1168" cy="572" r="46" fill-opacity=".85"/><circle cx="1270" cy="596" r="52" fill-opacity=".8"/>
+    <circle cx="1222" cy="648" r="40" fill-opacity=".75"/><circle cx="1128" cy="628" r="34" fill-opacity=".75"/>
+  </g>
+  <g fill="#fff1f2" opacity=".9">
+    <ellipse cx="980" cy="640" rx="10" ry="5" transform="rotate(-24 980 640)"/><ellipse cx="1018" cy="700" rx="9" ry="4.5" transform="rotate(18 1018 700)"/>
+    <ellipse cx="940" cy="720" rx="11" ry="5" transform="rotate(34 940 720)"/><ellipse cx="1060" cy="760" rx="10" ry="5" transform="rotate(-12 1060 760)"/>
+    <ellipse cx="900" cy="790" rx="12" ry="6" transform="rotate(22 900 790)"/><ellipse cx="1088" cy="682" rx="8" ry="4" transform="rotate(40 1088 682)"/>
+    <ellipse cx="820" cy="740" rx="9" ry="4.5" transform="rotate(-28 820 740)"/><ellipse cx="700" cy="780" rx="10" ry="5" transform="rotate(14 700 780)"/>
+    <ellipse cx="1120" cy="800" rx="11" ry="5.5" transform="rotate(-18 1120 800)"/><ellipse cx="540" cy="820" rx="10" ry="5" transform="rotate(26 540 820)"/>
+    <ellipse cx="330" cy="790" rx="9" ry="4.5" transform="rotate(-20 330 790)"/><ellipse cx="1240" cy="730" rx="10" ry="5" transform="rotate(30 1240 730)"/>
+  </g>
+  <g fill="#1e1533" opacity=".9"><ellipse cx="180" cy="830" rx="26" ry="9"/><ellipse cx="420" cy="855" rx="34" ry="11"/><ellipse cx="760" cy="835" rx="28" ry="9"/><ellipse cx="580" cy="872" rx="40" ry="12"/></g>
+</svg>
+</div>
 <header>
-  <h1 style="display:flex;align-items:center;gap:10px"><img src="data:image/jpeg;base64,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" alt="ERIIC" style="width:38px;height:38px;border-radius:50%;object-fit:cover">ERIIC PANEL</h1><div class="subtitle">Key Management Console</div>
+  <div>
+    <h1><span class="logoMark">E</span><span><span class="gradText">ERIIC PANEL</span><div class="subtitle">Key Management Console</div></span></h1>
+  </div>
   <div class="row" style="align-items:center">
     <span id="clock" class="mono">--:--:--</span>
     <span id="userBadge" class="badge user hidden"></span>
@@ -67,31 +145,43 @@
 </header>
 <main>
   <!-- LOGIN -->
-  <section id="loginCard" class="card" style="max-width:430px;margin:40px auto">
-    <h2 style="margin-top:0">Panel Login</h2>
-    <label>Username</label>
-    <input id="lUser" type="text" placeholder="username" style="width:100%" autocomplete="username">
-    <label style="margin-top:10px">Password</label>
-    <input id="lPwd" type="password" placeholder="password daalo" style="width:100%" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
-    <button style="margin-top:12px;width:100%" onclick="login()">Login</button>
-    <p id="msg"></p>
-    <p class="small" id="pwdHint"></p>
-    <p class="small">Naya account chahiye? <a onclick="showRegister()">Referral code ke saath register karo</a></p>
+  <section id="loginCard" class="loginWrap">
+    <div class="card loginCard">
+      <div class="loginHero">
+        <span class="logoMark">E</span>
+        <h2>Welcome Back</h2>
+        <p>Sign in to <b>ERIIC PANEL</b></p>
+      </div>
+      <label>Username</label>
+      <input id="lUser" type="text" placeholder="Enter username" style="width:100%" autocomplete="username">
+      <label style="margin-top:10px">Password</label>
+      <input id="lPwd" type="password" placeholder="Enter password" style="width:100%" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+      <button class="bigBtn" onclick="login()">Login</button>
+      <p id="msg"></p>
+      <p class="small" id="pwdHint"></p>
+      <p class="small" style="text-align:center">New here? <a onclick="showRegister()">Create account with a referral code</a></p>
+    </div>
   </section>
 
   <!-- REGISTER -->
-  <section id="registerCard" class="card hidden" style="max-width:430px;margin:40px auto">
-    <h2 style="margin-top:0">Register (Referral Only)</h2>
-    <label>Naya Username (3-32 character: letters, numbers, _)</label>
-    <input id="rUser" type="text" placeholder="username chuno" style="width:100%" autocomplete="username">
-    <label style="margin-top:10px">Password (kam se kam 8 character)</label>
-    <input id="rPwd" type="password" placeholder="password" style="width:100%" autocomplete="new-password">
-    <label style="margin-top:10px">Referral Code (owner se milega)</label>
-    <input id="rRef" type="text" placeholder="REF-XXXX-XXXX-XXXX" style="width:100%" class="mono">
-    <p class="small">Pehla account jo banega wo **owner** banega aur use referral nahi lagega. Uske baad har registration ke liye owner ka referral code lazmi hai — har code sirf ek baar use hota hai.</p>
-    <button style="margin-top:6px;width:100%" onclick="register()">Register Karo</button>
-    <p id="rmsg"></p>
-    <p class="small"><a onclick="showLogin()">← Login par wapas</a></p>
+  <section id="registerCard" class="loginWrap hidden">
+    <div class="card loginCard">
+      <div class="loginHero">
+        <span class="logoMark">E</span>
+        <h2>Create Account</h2>
+        <p>Registration is referral only</p>
+      </div>
+      <label>New Username (3-32 characters: letters, numbers, _)</label>
+      <input id="rUser" type="text" placeholder="Choose a username" style="width:100%" autocomplete="username">
+      <label style="margin-top:10px">Password (minimum 8 characters)</label>
+      <input id="rPwd" type="password" placeholder="Choose a password" style="width:100%" autocomplete="new-password">
+      <label style="margin-top:10px">Referral Code (from the owner)</label>
+      <input id="rRef" type="text" placeholder="REF-XXXX-XXXX-XXXX" style="width:100%" class="mono">
+      <p class="small">The first account ever created becomes the <b>owner</b> and needs no referral. After that, every registration needs a one-time referral code issued by the owner.</p>
+      <button class="bigBtn" onclick="register()">Register</button>
+      <p id="rmsg"></p>
+      <p class="small" style="text-align:center"><a onclick="showLogin()">&#8592; Back to login</a></p>
+    </div>
   </section>
 
   <!-- DASHBOARD -->
@@ -110,99 +200,82 @@
     </div>
 
     <!-- OWNER ONLY -->
-    <div id="ownerCard" class="card hidden" style="border-color:#92400e">
-      <h3 style="margin-top:0">👑 Owner Panel <span class="small">(sirf owner ko dikhta hai)</span></h3>
-      <label>Referral Codes — Registration inhi se hogi, har code ek hi baar use hoga</label>
+    <div id="ownerCard" class="card hidden" style="border-color:#fcd34d">
+      <h3 style="margin-top:0">&#128081; Owner Panel <span class="small">(owner only)</span></h3>
+      <label>Referral Codes — registrations happen only with these, each code works once</label>
       <div class="row">
-        <input id="refNote" type="text" placeholder="note (optional) — kiske liye hai">
-        <button class="green" onclick="genReferral()">Naya Referral Banao</button>
+        <input id="refNote" type="text" placeholder="note (optional) — who is this for">
+        <button class="green" onclick="genReferral()">Create Referral</button>
       </div>
       <div style="overflow:auto;margin-top:10px">
-      <table><thead><tr><th>Code</th><th>Status</th><th>Banaya</th><th>Use Kiya</th><th>Note</th><th></th></tr></thead><tbody id="refBody"></tbody></table>
+      <table><thead><tr><th>Code</th><th>Status</th><th>Created By</th><th>Used By</th><th>Note / Date</th><th>Actions</th></tr></thead><tbody id="refBody"></tbody></table>
       </div>
-      <h3>👤 Admin Accounts</h3>
+      <h3>&#128100; Admin Accounts</h3>
       <div style="overflow:auto">
       <table><thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Referral Code</th><th>Created</th><th>Last Login</th><th>Actions</th></tr></thead><tbody id="admBody"></tbody></table>
       </div>
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0">➕ New Key Create Karo</h3>
+      <h3 style="margin-top:0">&#10133; Create New Key</h3>
       <div class="row">
-        <div><label>Validity (din me — jitne chahiye utne, 0 = Lifetime)</label>
+        <div><label>Validity — how long? (your choice)</label>
           <div class="row" style="align-items:center;gap:6px">
-            <input id="cDays" type="number" value="30" min="0" step="1" style="width:120px" placeholder="30">
-            <span class="small">din</span>
+            <input id="cVal" type="number" value="1" min="0" step="any" style="width:110px" placeholder="1">
+            <select id="cUnit">
+              <option value="60">Minute</option>
+              <option value="3600" selected>Hour</option>
+              <option value="86400">Day</option>
+              <option value="604800">Week</option>
+              <option value="2592000">Month (30 days)</option>
+            </select>
+            <span class="small" id="cValHint"></span>
           </div>
           <div class="chips">
-            <button type="button" class="chip" onclick="setValidity(1,this)">1 din</button>
-            <button type="button" class="chip" onclick="setValidity(7,this)">7 din</button>
-            <button type="button" class="chip on" onclick="setValidity(30,this)">30 din</button>
-            <button type="button" class="chip" onclick="setValidity(90,this)">90 din</button>
-            <button type="button" class="chip" onclick="setValidity(365,this)">1 saal</button>
-            <button type="button" class="chip" onclick="setValidity(0,this)">Lifetime</button>
+            <button type="button" class="chip" onclick="setValidity(30,60,this)">30 min</button>
+            <button type="button" class="chip" onclick="setValidity(1,3600,this)">1 hour</button>
+            <button type="button" class="chip" onclick="setValidity(6,3600,this)">6 hours</button>
+            <button type="button" class="chip" onclick="setValidity(1,86400,this)">1 day</button>
+            <button type="button" class="chip" onclick="setValidity(7,86400,this)">7 days</button>
+            <button type="button" class="chip" onclick="setValidity(30,86400,this)">30 days</button>
+            <button type="button" class="chip" onclick="setValidity(365,86400,this)">1 year</button>
+            <button type="button" class="chip" onclick="setValidity(0,86400,this)">Lifetime</button>
           </div></div>
         <div><label>Max Devices</label><input id="cMax" type="number" value="1" min="1" max="10" style="width:80px"></div>
         <div><label>Note (optional)</label><input id="cNote" type="text" placeholder="note..."></div>
-        <div><label>Custom Key (optional)</label><input id="cKey" type="text" placeholder="khali = auto-generate" class="mono"></div>
-        <button class="green" onclick="createKey()">Key Banao</button>
+        <div><label>Custom Key (optional)</label><input id="cKey" type="text" placeholder="blank = auto-generate" class="mono"></div>
+        <button class="green" onclick="createKey()">Create Key</button>
       </div>
-      <p class="small">Auto-generate format: XXXX-XXXX-XXXX-XXXX &nbsp;|&nbsp; Custom key kam se kam 4 character. Lifetime = 2099-12-31 23:59:59</p>
-      <div id="createdBox" class="hidden"><label>Nayi Key ban gayi (copy kar lo):</label><div class="row"><input id="createdKey" class="mono" readonly style="flex:1"><button onclick="copyText(document.getElementById('createdKey').value)">Copy</button></div></div>
+      <p class="small">Validity is fully custom — minutes, hours, days, weeks or months, any amount. 0 = Lifetime (2099). Auto key format: XXXX-XXXX-XXXX-XXXX</p>
+      <div id="createdBox" class="hidden"><label>New key created (copy it now):</label><div class="row"><input id="createdKey" class="mono" readonly style="flex:1"><button onclick="copyText(document.getElementById('createdKey').value)">Copy</button></div></div>
     </div>
 
     <div class="card">
       <div class="row" style="justify-content:space-between">
-        <h3 style="margin:0">📋 Saari Keys</h3>
+        <h3 style="margin:0">&#128203; All Keys</h3>
         <div class="row">
-          <input id="q" type="text" placeholder="key / note search..." oninput="render()">
-          <select id="fStatus" onchange="render()"><option value="">Sab</option><option value="active">Active</option><option value="expired">Expired</option><option value="blocked">Blocked</option></select>
-          <button class="sec" onclick="loadKeys()">↻ Refresh</button>
+          <input id="q" type="text" placeholder="search key / note..." oninput="render()">
+          <select id="fStatus" onchange="render()"><option value="">All</option><option value="active">Active</option><option value="expired">Expired</option><option value="blocked">Blocked</option></select>
+          <button class="sec" onclick="loadKeys()">&#8635; Refresh</button>
         </div>
       </div>
-      <div style="overflow:auto;margin-top:10px">
-      <table><thead><tr><th>Key</th><th>Status</th><th>Created</th><th>Expiry (time + date)</th><th>Devices</th><th>Last Used</th><th>Banaya By</th><th>Note</th><th>Actions</th></tr></thead>
-      <tbody id="tbody"></tbody></table>
-      </div>
+      <div id="keyList" style="margin-top:12px"></div>
     </div>
   </section>
 </main>
 
 <script>
 // ================= CONFIG =================
-// Deploy ke baad yahan apna Worker URL daalo, e.g. "https://xsilent-key-panel.tumhara.workers.dev"
-// Khali rakha to DEMO MODE chalega (saara data is browser ke localStorage me hi rahega — sirf test ke liye)
 const API_BASE = "https://eriic-panel.anuragmishra22071999.workers.dev";
-const LOADER_KEY = "Loader_Api_Secret";
-// Demo mode me token is suffix se banta hai. LIVE mode me ye suffix sirf server (Worker secret) me hota hai.
-const DEMO_SUFFIX = "Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E";
 const LIVE = API_BASE.trim().length > 0;
 const nowSec = () => Math.floor(Date.now() / 1000);
-const fmt = (ts) => ts ? new Date(ts * 1000).toISOString().slice(0, 19).replace("T", " ") : "-";
+const fmt = (ts) => ts ? new Date(ts * 1000 + 19800000).toISOString().slice(0, 19).replace("T", " ") : "-"; // IST (UTC+5:30)
+function fmtDur(sec){ sec=Math.max(0,Math.floor(sec)); const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60),ss=sec%60; const p=[]; if(d)p.push(d+"d"); if(h||d)p.push(h+"h"); if(m||h||d)p.push(m+"m"); p.push(ss+"s"); return p.join(" "); }
 const esc = (s) => String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-const LS_KEY = "xsilent_panel_demo_v2";
-
-// ================= MD5 (pure JS) =================
-function md5(input){
-  const bytes=new TextEncoder().encode(String(input)); const bitLen=bytes.length*8;
-  const withOne=bytes.length+1; const padLen=((56-(withOne%64))+64)%64; const total=withOne+padLen+8;
-  const msg=new Uint8Array(total); msg.set(bytes); msg[bytes.length]=0x80;
-  const dv=new DataView(msg.buffer); dv.setUint32(total-8,bitLen>>>0,true); dv.setUint32(total-4,Math.floor(bitLen/4294967296),true);
-  let a0=0x67452301,b0=0xefcdab89,c0=0x98badcfe,d0=0x10325476;
-  const S=[7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
-  const K=[]; for(let i=0;i<64;i++)K[i]=Math.floor(Math.abs(Math.sin(i+1))*4294967296)>>>0;
-  const lr=(x,c)=>((x<<c)|(x>>>(32-c)))>>>0;
-  for(let off=0;off<total;off+=64){ const M=[]; for(let j=0;j<16;j++)M[j]=dv.getUint32(off+j*4,true);
-    let A=a0,B=b0,C=c0,D=d0;
-    for(let i=0;i<64;i++){ let F,g; if(i<16){F=(B&C)|(~B&D);g=i;}else if(i<32){F=(D&B)|(~D&C);g=(5*i+1)%16;}else if(i<48){F=B^C^D;g=(3*i+5)%16;}else{F=C^(B|~D);g=(7*i)%16;}
-      F=(F+A+K[i]+M[g])>>>0; A=D;D=C;C=B; B=(B+lr(F,S[i]))>>>0; }
-    a0=(a0+A)>>>0;b0=(b0+B)>>>0;c0=(c0+C)>>>0;d0=(d0+D)>>>0; }
-  const hex=x=>{let s="";for(let i=0;i<4;i++)s+=((x>>>(8*i))&0xff).toString(16).padStart(2,"0");return s;};
-  return hex(a0)+hex(b0)+hex(c0)+hex(d0);
-}
+const LS_KEY = "eriic_panel_demo_v2";
 
 // ================= DEMO DB (localStorage) =================
-function devList(k){ return (k.devices||[]).map(d=> typeof d==="string" ? {serial:d,first_seen:k.created_at,last_seen:k.last_used_at||k.created_at} : d); }
+function devList(k){ return (k.devices||[]).map(d=> typeof d==="string" ? {serial:d,model:"",source:"",first_seen:k.created_at,last_seen:k.last_used_at||k.created_at} : {model:"",source:"",...d}); }
 function demoLoad(){
   try{ const d=JSON.parse(localStorage.getItem(LS_KEY)||"null"); if(d&&d.admins){ (d.keys||[]).forEach(k=>{ k.devices=devList(k); }); return d; } }catch(e){}
   const now=nowSec();
@@ -226,13 +299,13 @@ function genReferralStr(){
 }
 
 // ================= STATE / API =================
-let token = sessionStorage.getItem("xslient_token") || "";
-let currentUser = null; // {id, username, role}
+let token = sessionStorage.getItem("eriic_token") || "";
+let currentUser = null;
 let keysCache = [], refsCache = [], adminsCache = [];
 
 async function api(path, opts={}){
   const res = await fetch(API_BASE + path, { ...opts, headers: { "Content-Type":"application/json", "Authorization":"Bearer "+token, ...(opts.headers||{}) } });
-  const data = await res.json().catch(()=>({ok:false,error:"Server response parse nahi hua (HTTP "+res.status+")"}));
+  const data = await res.json().catch(()=>({ok:false,error:"Server response could not be parsed (HTTP "+res.status+")"}));
   if(!res.ok && data.ok!==true) throw new Error(data.error||("HTTP "+res.status));
   return data;
 }
@@ -241,13 +314,12 @@ function showRegister(){ document.getElementById("loginCard").classList.add("hid
 function setLoggedIn(user){
   currentUser = user;
   const b=document.getElementById("userBadge");
-  b.textContent = "👤 " + user.username + " (" + user.role + ")";
+  b.textContent = user.username + " (" + user.role + ")";
   b.classList.remove("hidden");
   document.getElementById("loginCard").classList.add("hidden");
   document.getElementById("registerCard").classList.add("hidden");
   document.getElementById("dash").classList.remove("hidden");
-  const isOwner = user.role === "owner";
-  document.getElementById("ownerCard").classList.toggle("hidden", !isOwner);
+  document.getElementById("ownerCard").classList.toggle("hidden", user.role !== "owner");
 }
 
 async function login(){
@@ -257,17 +329,16 @@ async function login(){
   try{
     if(LIVE){
       const d=await api("/api/auth",{method:"POST",body:JSON.stringify({username,password})});
-      if(!d.ok) throw new Error(d.error||"Login fail");
-      token=d.token; sessionStorage.setItem("xslient_token",token);
+      if(!d.ok) throw new Error(d.error||"Login failed");
+      token=d.token; sessionStorage.setItem("eriic_token",token);
       setLoggedIn(d.user);
     } else {
       const db=demoLoad();
       const a=db.admins.find(x=>x.username===username);
-      if(!a) throw new Error("Account nahi mila. Pehle register karo (referral owner se milega).");
-      if(a.status!=="active") throw new Error("Ye account blocked hai. Owner se contact karo.");
-      if(a.password!==password) throw new Error("Galat password");
+      if(!a) throw new Error("Account not found. Register first (you need a referral code from the owner).");
+      if(a.status!=="active") throw new Error("This account is blocked. Contact the owner.");
+      if(a.password!==password) throw new Error("Incorrect password");
       a.last_login_at=nowSec(); demoSave(db);
-      sessionStorage.setItem("xslient_demo_user", String(a.id));
       setLoggedIn({id:a.id,username:a.username,role:a.role});
     }
     await loadAll();
@@ -281,35 +352,35 @@ async function register(){
   try{
     if(LIVE){
       const d=await api("/api/register",{method:"POST",body:JSON.stringify({username,password,referral_code:referral})});
-      if(!d.ok) throw new Error(d.error||"Register fail");
+      if(!d.ok) throw new Error(d.error||"Registration failed");
       msg.className="okmsg";
-      msg.textContent = d.bootstrap_owner ? "Owner account ban gaya! Ab login karo." : "Account ban gaya! Ab login karo.";
+      msg.textContent = d.bootstrap_owner ? "Owner account created! Now login." : "Account created! Now login.";
     } else {
       const db=demoLoad();
-      if(!/^[a-z0-9_]{3,32}$/.test(username)) throw new Error("Username 3-32 character ka rakho (letters, numbers, _)");
-      if(password.length<8) throw new Error("Password kam se kam 8 character ka rakho");
-      if(db.admins.some(a=>a.username===username)) throw new Error("Ye username pehle se exist karta hai");
+      if(!/^[a-z0-9_]{3,32}$/.test(username)) throw new Error("Username must be 3-32 characters (letters, numbers, _)");
+      if(password.length<8) throw new Error("Password must be at least 8 characters");
+      if(db.admins.some(a=>a.username===username)) throw new Error("This username already exists");
       const isBootstrap = db.admins.length===0;
       let ref=null;
       if(!isBootstrap){
-        if(!referral) throw new Error("Registration ke liye referral code zaroori hai. Referral sirf owner deta hai.");
+        if(!referral) throw new Error("A referral code is required. Only the owner issues referral codes.");
         ref=db.referrals.find(r=>r.code===referral);
-        if(!ref) throw new Error("Galat referral code");
-        if(ref.status!=="unused") throw new Error("Ye referral code pehle use ho chuka hai ya band hai");
+        if(!ref) throw new Error("Invalid referral code");
+        if(ref.status!=="unused") throw new Error("This referral code was already used or revoked");
       }
       const id=db.nextAdminId++;
       db.admins.push({id,username,password,role:isBootstrap?"owner":"admin",status:"active",referral_code:isBootstrap?null:referral,created_at:nowSec(),last_login_at:null});
       if(ref){ ref.status="used"; ref.used_by=id; ref.used_at=nowSec(); }
       demoSave(db);
       msg.className="okmsg";
-      msg.textContent = isBootstrap ? "Owner account ban gaya! Ab login karo." : "Account ban gaya! Ab login karo.";
+      msg.textContent = isBootstrap ? "Owner account created! Now login." : "Account created! Now login.";
     }
     document.getElementById("lUser").value=username;
     setTimeout(showLogin, 600);
   }catch(e){ msg.textContent=e.message; }
 }
 function logout(){
-  token=""; sessionStorage.removeItem("xslient_token"); sessionStorage.removeItem("xslient_demo_user");
+  token=""; sessionStorage.removeItem("eriic_token"); sessionStorage.removeItem("xslient_token"); sessionStorage.removeItem("xslient_demo_user");
   location.reload();
 }
 
@@ -331,12 +402,12 @@ function renderOwner(){
   document.getElementById("refBody").innerHTML = refsCache.map(r=>`<tr>
     <td class="mono"><b>${esc(r.code)}</b></td><td><span class="pill ${r.status}">${r.status}</span></td>
     <td>${esc(r.created_by_name||r.created_by)}</td><td>${r.used_by_name?esc(r.used_by_name):"-"}</td><td>${esc(r.note||"-")}<br><span class="small">${fmt(r.created_at)}</span></td>
-    <td class="actions"><button class="sec" onclick="copyText('${esc(r.code)}')">Copy</button>${r.status==="unused"?`<button class="danger" onclick="revokeRef(${r.id})">Revoke</button>`:""}</td></tr>`).join("") || `<tr><td colspan="6">Koi referral nahi. Upar se banao.</td></tr>`;
+    <td class="actions"><button class="sec" onclick="copyText('${esc(r.code)}')">Copy</button>${r.status==="unused"?`<button class="danger" onclick="revokeRef(${r.id})">Revoke</button>`:""}</td></tr>`).join("") || `<tr><td colspan="6">No referrals yet. Create one above.</td></tr>`;
   document.getElementById("admBody").innerHTML = adminsCache.map(a=>`<tr>
     <td><b>${esc(a.username)}</b></td><td><span class="pill ${a.role==="owner"?"owner":"used"}">${a.role}</span></td>
     <td><span class="pill ${a.status==="active"?"active":"blocked"}">${a.status}</span></td><td class="mono">${esc(a.referral_code||"-")}</td>
     <td>${fmt(a.created_at)}</td><td>${fmt(a.last_login_at)}</td>
-    <td class="actions">${a.role!=="owner" ? `${a.status==="active"?`<button class="danger" onclick="adminAction(${a.id},'block')">Block</button>`:`<button class="green" onclick="adminAction(${a.id},'unblock')">Unblock</button>`}<button class="danger" onclick="deleteAdmin(${a.id})">Delete</button>` : `<span class="small">owner safe hai</span>`}</td></tr>`).join("");
+    <td class="actions">${a.role!=="owner" ? `${a.status==="active"?`<button class="danger" onclick="adminAction(${a.id},'block')">Block</button>`:`<button class="green" onclick="adminAction(${a.id},'unblock')">Unblock</button>`}<button class="danger" onclick="deleteAdmin(${a.id})">Delete</button>` : `<span class="small">owner is protected</span>`}</td></tr>`).join("");
 }
 async function genReferral(){
   const note=document.getElementById("refNote").value.trim();
@@ -344,14 +415,13 @@ async function genReferral(){
     let code;
     if(LIVE){ const d=await api("/api/referrals",{method:"POST",body:JSON.stringify({note})}); code=d.code; }
     else{
-      const db=demoLoad(); code=genReferralCode(); db.referrals.push({id:db.nextRefId++,code,note,created_by:currentUser.id,used_by:null,status:"unused",created_at:nowSec(),used_at:null}); demoSave(db);
+      const db=demoLoad(); code=genReferralStr(); db.referrals.push({id:db.nextRefId++,code,note,created_by:currentUser.id,used_by:null,status:"unused",created_at:nowSec(),used_at:null}); demoSave(db);
     }
     document.getElementById("refNote").value="";
-    alert("Naya referral code: " + code + "\nIse copy karke naya admin ko do. Ek baar use hoga, phir band.");
+    alert("New referral code: " + code + "\nCopy it and give it to the new admin. It works once, then it is burned.");
     await loadOwner();
   }catch(e){ alert(e.message); }
 }
-function genReferralCode(){ return genReferralStr(); }
 async function revokeRef(id){
   try{
     if(LIVE) await api("/api/referrals/"+id+"/revoke",{method:"POST",body:"{}"});
@@ -367,7 +437,7 @@ async function adminAction(id, action){
   }catch(e){ alert(e.message); }
 }
 async function deleteAdmin(id){
-  if(!confirm("Pakka ye admin account delete karna hai?")) return;
+  if(!confirm("Delete this admin account for sure?")) return;
   try{
     if(LIVE) await api("/api/admins/"+id,{method:"DELETE"});
     else { const db=demoLoad(); db.admins=db.admins.filter(x=>!(x.id===id&&x.role!=="owner")); demoSave(db); }
@@ -382,27 +452,31 @@ async function loadKeys(){
   else { const db=demoLoad(); keysCache=db.keys.map(k=>{ const dl=devList(k); return {...k, devices:dl.map(d=>d.serial), devices_detail:dl, status_display:dispStatus(k), created_by_name:(db.admins.find(a=>a.id===k.created_by)||{}).username||k.created_by_name||"-"}; }).reverse(); }
   render();
 }
-function setValidity(v,el){
-  document.getElementById("cDays").value=v;
+function setValidity(v,mult,el){
+  document.getElementById("cVal").value=v;
+  document.getElementById("cUnit").value=String(mult);
   document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));
   if(el) el.classList.add("on");
+  refreshValHint();
 }
 async function createKey(){
-  const days=parseInt(document.getElementById("cDays").value,10);
-  if(isNaN(days)||days<0){ alert("Validity sahi daalo — din ki number, ya Lifetime ke liye 0."); return; }
+  const val=parseFloat(document.getElementById("cVal").value);
+  const mult=parseInt(document.getElementById("cUnit").value,10)||86400;
+  if(isNaN(val)||val<0){ alert("Enter a valid validity number, or 0 for Lifetime."); return; }
+  const seconds = val===0 ? 0 : Math.max(60, Math.round(val*mult));
   const maxDevices=Math.min(10,Math.max(1,parseInt(document.getElementById("cMax").value||"1",10)));
   const note=document.getElementById("cNote").value.trim();
   const custom=document.getElementById("cKey").value.trim().toUpperCase();
   try{
     let license_key;
-    if(LIVE){ const d=await api("/api/keys",{method:"POST",body:JSON.stringify({days,maxDevices,note,license_key:custom||undefined})}); license_key=d.license_key; }
+    if(LIVE){ const d=await api("/api/keys",{method:"POST",body:JSON.stringify({seconds,maxDevices,note,license_key:custom||undefined})}); license_key=d.license_key; }
     else{
       const db=demoLoad();
       license_key=custom||genKey();
-      if(!/^[A-Z0-9][A-Z0-9\-_]{2,63}$/.test(license_key)) throw new Error("Key sirf letters/numbers/-/_ me rakho (kam se kam 4 character)");
-      if(db.keys.some(k=>k.license_key===license_key)) throw new Error("Ye key pehle se exist karti hai");
+      if(!/^[A-Z0-9][A-Z0-9\-_]{2,63}$/.test(license_key)) throw new Error("Key may only contain letters, numbers, - and _ (minimum 4 characters)");
+      if(db.keys.some(k=>k.license_key===license_key)) throw new Error("This key already exists");
       const now=nowSec();
-      db.keys.unshift({id:db.nextKeyId++,license_key,note,status:"active",max_devices:maxDevices,created_at:now,expiry_ts:days<=0?4102444799:now+days*86400,last_used_at:null,created_by:currentUser.id,created_by_name:currentUser.username,devices:[]});
+      db.keys.unshift({id:db.nextKeyId++,license_key,note,status:"active",max_devices:maxDevices,created_at:now,expiry_ts:seconds<=0?4102444799:now+seconds,last_used_at:null,created_by:currentUser.id,created_by_name:currentUser.username,devices:[]});
       demoSave(db);
     }
     document.getElementById("createdBox").classList.remove("hidden");
@@ -411,30 +485,38 @@ async function createKey(){
     await loadKeys();
   }catch(e){ alert(e.message); }
 }
-async function keyAction(id, action, days){
+async function keyAction(id, action, seconds){
   try{
-    if(LIVE){ await api("/api/keys/"+id+"/"+action,{method:"POST",body:JSON.stringify({days:days||30})}); }
+    if(LIVE){ await api("/api/keys/"+id+"/"+action,{method:"POST",body:JSON.stringify({seconds:seconds===undefined?0:seconds})}); }
     else{
-      const db=demoLoad(); const k=db.keys.find(x=>x.id===id); if(!k)throw new Error("Key nahi mili");
+      const db=demoLoad(); const k=db.keys.find(x=>x.id===id); if(!k)throw new Error("Key not found");
       if(action==="block")k.status="blocked";
       if(action==="unblock")k.status="active";
       if(action==="reset-device")k.devices=[];
-      if(action==="renew"){ const base=Math.max(nowSec(),k.expiry_ts); k.expiry_ts=(days<=0)?4102444799:base+days*86400; k.status="active"; }
+      if(action==="renew"){ const base=Math.max(nowSec(),k.expiry_ts); k.expiry_ts=(!seconds||seconds<=0)?4102444799:base+Math.max(60,seconds); k.status="active"; }
       if(action==="delete")db.keys=db.keys.filter(x=>x.id!==id);
       demoSave(db);
     }
     await loadKeys();
   }catch(e){ alert(e.message); }
 }
-async function deleteKey(id){ if(confirm("Pakka delete karna hai ye key?")) keyAction(id,"delete"); }
+async function deleteKey(id){ if(confirm("Delete this key for sure?")) keyAction(id,"delete"); }
 function renewKey(id){
-  const d=prompt("Kitne din validity badhani hai?\n0 = Lifetime (2099)", "30");
-  if(d===null) return;
-  const days=parseInt(d,10);
-  if(isNaN(days)||days<0){ alert("Sahi number daalo (0 = Lifetime)."); return; }
-  keyAction(id,"renew",days);
+  const v=prompt("Add how much time?\nEnter a number (like 1, 6, 12...)\n0 = Lifetime (2099)", "1");
+  if(v===null) return;
+  const val=parseFloat(v);
+  if(isNaN(val)||val<0){ alert("Enter a valid number (0 = Lifetime)."); return; }
+  if(val===0){ if(confirm("Make it Lifetime? This key will never expire.")) keyAction(id,"renew",0); return; }
+  const u=prompt("Unit?\n1 = Minutes\n2 = Hours\n3 = Days\n4 = Weeks\n5 = Months (30 days)", "2");
+  if(u===null) return;
+  const mult={1:60,2:3600,3:86400,4:604800,5:2592000}[parseInt(u,10)]||3600;
+  keyAction(id,"renew",Math.max(60,Math.round(val*mult)));
 }
-function copyText(t){ navigator.clipboard && navigator.clipboard.writeText(t); }
+function copyText(t){
+  if(navigator.clipboard&&window.isSecureContext){ navigator.clipboard.writeText(t).catch(()=>fallbackCopy(t)); }
+  else fallbackCopy(t);
+}
+function fallbackCopy(t){ const ta=document.createElement("textarea"); ta.value=t; ta.style.position="fixed"; ta.style.opacity="0"; document.body.appendChild(ta); ta.select(); try{document.execCommand("copy");}catch(e){} ta.remove(); }
 function render(){
   const q=(document.getElementById("q").value||"").toLowerCase(), st=document.getElementById("fStatus").value;
   const all=keysCache;
@@ -443,27 +525,42 @@ function render(){
   document.getElementById("stExpired").textContent=all.filter(k=>(k.status_display||dispStatus(k))==="expired").length;
   document.getElementById("stBlocked").textContent=all.filter(k=>(k.status_display||dispStatus(k))==="blocked").length;
   const rows=all.filter(k=>(!q||k.license_key.toLowerCase().includes(q)||(k.note||"").toLowerCase().includes(q))&&(!st||(k.status_display||dispStatus(k))===st));
-  document.getElementById("tbody").innerHTML=rows.map(k=>{
+  const now=nowSec();
+  const srcName=(x)=>({xsilent:"XSILENT","bt-aim":"BT-AIM","vvip-guest":"VVIP Guest"}[x]||"");
+  document.getElementById("keyList").innerHTML=rows.map(k=>{
     const ds=k.status_display||dispStatus(k);
     const devDetail=k.devices_detail||devList(k);
-    const devs=devDetail.length ? devDetail.map(d=>`<div><span class="mono">${esc(d.serial)}</span><br><span class="small">pehli login: ${fmt(d.first_seen)}<br>last login: ${fmt(d.last_seen)}</span></div>`).join("") : "-";
-    return `<tr><td class="mono"><b>${esc(k.license_key)}</b></td><td><span class="pill ${ds}">${ds}</span></td><td>${fmt(k.created_at)}</td><td>${fmt(k.expiry_ts)}</td><td class="mono">${esc(devs)} (${(k.devices||[]).length}/${k.max_devices})</td><td>${fmt(k.last_used_at)}</td><td>${esc(k.created_by_name||"-")}</td><td>${esc(k.note||"-")}</td>
-    <td class="actions"><button class="sec" onclick="copyText('${esc(k.license_key)}')">Copy</button>${ds==="blocked"
-      ? `<button class="green" onclick="keyAction(${k.id},'unblock')">Unblock</button>`
-      : `<button class="danger" onclick="keyAction(${k.id},'block')">Block</button>`}
-    <button class="sec" onclick="renewKey(${k.id})">Renew</button><button class="sec" onclick="keyAction(${k.id},'reset-device')">Reset Device</button><button class="danger" onclick="deleteKey(${k.id})">Delete</button></td></tr>`;
-  }).join("") || `<tr><td colspan="9">Koi key nahi mili. Upar se nayi key banao.</td></tr>`;
+    const left=k.expiry_ts-now;
+    const remain = ds==="active" ? `<span class="remain${left<86400?" soon":""}">${fmtDur(left)} left</span>` : "";
+    const devsHtml = devDetail.length ? devDetail.map(d=>{
+      const model=(d.model||"").trim();
+      const src=srcName(d.source||"");
+      return `<div class="devitem"><div class="devmodel">&#128241; ${esc(model||"Unknown Device")}${src?` <span class="pill used">${esc(src)}</span>`:""}</div><div class="devserial mono" title="${esc(d.serial)}">${esc(d.serial)}</div><div class="small">First login: ${fmt(d.first_seen)} &nbsp;&bull;&nbsp; Last login: ${fmt(d.last_seen)}</div></div>`;
+    }).join("") : `<span class="small">No devices logged in yet</span>`;
+    return `<div class="keycard ${ds}">
+      <div class="kc-top"><span class="mono keyname">${esc(k.license_key)}</span><span class="pill ${ds}">${ds}</span>${remain}
+        <button class="sec" style="margin-left:auto" onclick="copyText('${esc(k.license_key)}')">Copy Key</button></div>
+      <div class="kc-meta">Created: <b>${fmt(k.created_at)}</b> &nbsp;&bull;&nbsp; Expires: <b>${fmt(k.expiry_ts)}</b><br>Created by: <b>${esc(k.created_by_name||"-")}</b>${k.note?` &nbsp;&bull;&nbsp; Note: <b>${esc(k.note)}</b>`:""} &nbsp;&bull;&nbsp; Last used: <b>${fmt(k.last_used_at)}</b></div>
+      <div class="kc-devs"><div style="font-weight:700;color:#111827;font-size:13px">Devices (${devDetail.length}/${k.max_devices})</div>${devsHtml}</div>
+      <div class="actions" style="margin-top:10px">${ds==="blocked"
+        ? `<button class="green" onclick="keyAction(${k.id},'unblock')">Unblock</button>`
+        : `<button class="danger" onclick="keyAction(${k.id},'block')">Block</button>`}
+      <button class="sec" onclick="renewKey(${k.id})">Renew</button><button class="sec" onclick="keyAction(${k.id},'reset-device')">Reset Devices</button><button class="danger" onclick="deleteKey(${k.id})">Delete</button></div>
+    </div>`;
+  }).join("") || `<div class="small">No keys found. Create a new key above.</div>`;
 }
 
-function tickClock(){ const el=document.getElementById("clock"); if(el) el.textContent="🕐 "+new Date().toLocaleTimeString("en-IN",{hour12:false}); }
+function tickClock(){ const el=document.getElementById("clock"); if(el) el.textContent=new Date().toLocaleTimeString("en-IN",{hour12:false}); }
 tickClock(); setInterval(tickClock,1000);
+function refreshValHint(){ const vEl=document.getElementById("cVal"), uEl=document.getElementById("cUnit"), el=document.getElementById("cValHint"); if(!vEl||!uEl||!el) return; const v=parseFloat(vEl.value), u=parseInt(uEl.value,10)||86400; if(isNaN(v)||v<0){ el.textContent=""; return; } if(v===0){ el.textContent="Lifetime (never expires)"; return; } el.textContent="= "+fmtDur(Math.round(v*u)); }
+{ const vEl=document.getElementById("cVal"), uEl=document.getElementById("cUnit"); if(vEl) vEl.addEventListener("input",refreshValHint); if(uEl) uEl.addEventListener("change",refreshValHint); refreshValHint(); }
 if(LIVE){
   document.getElementById("modeBadge").textContent="LIVE MODE";
   document.getElementById("modeBadge").className="badge";
   document.getElementById("apiInfo").textContent="API: "+API_BASE;
 } else {
-  document.getElementById("pwdHint").textContent="Demo owner login — Username: owner | Password: admin123. Pehla demo referral code: REF-DEMO-OWNER1 (naya account banane test ke liye).";
-  document.getElementById("apiInfo").textContent="Demo data sirf is browser me save hoga. Real deploy ke baad API_BASE me Worker URL daalo.";
+  document.getElementById("pwdHint").textContent="Demo owner login — Username: owner | Password: admin123. Demo referral code: REF-DEMO-OWNER1";
+  document.getElementById("apiInfo").textContent="Demo data stays in this browser only.";
 }
 </script>
 </body>
