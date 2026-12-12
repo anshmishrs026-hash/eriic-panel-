@@ -329,6 +329,52 @@ async function handleC2Connect(req, env){
 }
 
 // ---------------- Loader verify (unchanged format) ----------------
+// ---- PRO ANDROID protocol: POST /proconnect (libplugin_manager native_Check) ----
+// Req: form game=PUBG&user_key=<KEY>&serial=<SER>  (plain, no encryption)
+//   serial = UUID.nameUUIDFromBytes(key + android_id + MODEL + BRAND) — lib computes it, panel just records it
+// Res: {"status":true,"data":{"token":md5("PUBG-<key>-<serial>-IMDIDDYURDADDY"),"rng":<now_sec>,"EXP":"<fmt>"}}
+//   rng MUST be fresh (lib rejects rng older than ~10s). Failures: {"status":false,"reason":"..."} (reason is shown to user as-is)
+async function handleProConnect(req, env) {
+  let user_key = "", serial = "", model = "", game = "";
+  const ct = req.headers.get("Content-Type") || "";
+  if (ct.includes("application/x-www-form-urlencoded") || ct.includes("multipart/form-data")) {
+    const form = await req.formData();
+    user_key = String(form.get("user_key") || "").trim();
+    serial = String(form.get("serial") || "").trim();
+    game = String(form.get("game") || "").trim();
+    model = cleanModel(form.get("model") || form.get("device_model") || form.get("device_name") || form.get("brand") || "");
+  } else {
+    try {
+      const body = await req.json();
+      user_key = String(body.user_key || body.key || "").trim();
+      serial = String(body.serial || body.hwid || "").trim();
+      game = String(body.game || "").trim();
+      model = cleanModel(body.model || body.device_model || body.device_name || body.brand || "");
+    } catch { /* ignore */ }
+  }
+  const fail = (reason) => json({ status: false, reason });
+  if (!user_key || !serial) return fail("Bad Parameter");
+  if (game && game !== "PUBG") return fail("USER OR GAME NOT REGISTERED");
+  if (!env.DB) return fail("Server DB not configured");
+  const row = await env.DB.prepare("SELECT * FROM keys WHERE license_key = ?").bind(user_key).first();
+  if (!row) return fail("USER OR GAME NOT REGISTERED");
+  if (row.status !== "active") return fail("Key blocked");
+  const now = nowSec();
+  if (row.expiry_ts <= now) return fail("Key expired on " + fmtEXP(row.expiry_ts));
+  await ensureDeviceCols(env);
+  const devs = await env.DB.prepare("SELECT serial FROM key_devices WHERE key_id = ?").bind(row.id).all();
+  const serials = (devs.results || []).map((d) => d.serial);
+  if (!serials.includes(serial)) {
+    if (serials.length >= row.max_devices) return fail("Max devices reached");
+    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen, model, source) VALUES (?, ?, ?, ?, ?, ?)").bind(row.id, serial, now, now, model || null, "proandroid").run();
+  } else {
+    await env.DB.prepare("UPDATE key_devices SET last_seen = ?, model = COALESCE(NULLIF(?, ''), model), source = COALESCE(NULLIF(?, ''), source) WHERE key_id = ? AND serial = ?").bind(now, model, "proandroid", row.id, serial).run();
+  }
+  await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
+  const token = md5(`PUBG-${user_key}-${serial}-IMDIDDYURDADDY`);
+  return json({ status: true, data: { token, rng: now, EXP: fmtEXP(row.expiry_ts) } });
+}
+
 async function handleVerify(req, env) {
   let user_key = "", serial = "", model = "";
   const ct = req.headers.get("Content-Type") || "";
@@ -614,6 +660,10 @@ export default {
       if (url.pathname === "/btconnect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleBtConnect(req, env);
+      }
+      if (url.pathname === "/proconnect") {
+        if (req.method !== "POST") return json({ status: false, reason: "POST required" });
+        return await handleProConnect(req, env);
       }
       if (url.pathname === "/server" || url.pathname === "/api/verify") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
