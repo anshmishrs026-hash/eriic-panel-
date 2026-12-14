@@ -424,6 +424,54 @@ async function handleVerify(req, env) {
   return json({ status: true, token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now, code: 200, reason: "", fckyou: fckyouEnc(innerOk), data: dataOk });
 }
 
+// ---- SIGMAxVISION (gLoader/BatLoader) protocol: POST /sigmaconnect ----
+// Req form: game=PUBG&user_key=<KEY>&serial=<SER>&nonce=<uuid>&ts=<sec>&epk=<b64> ; X-Loader-Key: Loader_Api_Secret
+// Client token check: calcMD5("PUBG-<key>-<serial>-Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E") == token, and rng+30 > now.
+// Same handler serves first login AND launch re-verify (everify in APK), device source = "sigma".
+const SIGMA_SUFFIX = "-Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E";
+async function handleSigmaConnect(req, env) {
+  let user_key = "", serial = "", model = "";
+  const ct = req.headers.get("Content-Type") || "";
+  if (ct.includes("application/x-www-form-urlencoded") || ct.includes("multipart/form-data")) {
+    const form = await req.formData();
+    user_key = String(form.get("user_key") || "").trim();
+    serial = String(form.get("serial") || "").trim();
+    model = cleanModel(form.get("model") || form.get("device_model") || form.get("device_name") || form.get("brand") || "");
+  } else {
+    try {
+      const body = await req.json();
+      user_key = String(body.user_key || body.key || "").trim();
+      serial = String(body.serial || body.hwid || "").trim();
+      model = cleanModel(body.model || body.device_model || body.device_name || body.brand || "");
+    } catch { /* ignore */ }
+  }
+  if (env.LOADER_KEY && req.headers.get("X-Loader-Key") && req.headers.get("X-Loader-Key") !== env.LOADER_KEY) {
+    return failResp("Forbidden");
+  }
+  if (!user_key || !serial) return failResp("Bad Parameter");
+  if (!env.DB) return failResp("Server DB not configured");
+  const row = await env.DB.prepare("SELECT * FROM keys WHERE license_key = ?").bind(user_key).first();
+  if (!row) return failResp("Invalid key");
+  if (row.status !== "active") return failResp("Key blocked");
+  const now = nowSec();
+  if (row.expiry_ts <= now) return failResp("Key expired on " + fmtEXP(row.expiry_ts));
+  await ensureDeviceCols(env);
+  const devs = await env.DB.prepare("SELECT serial FROM key_devices WHERE key_id = ?").bind(row.id).all();
+  const serials = (devs.results || []).map((d) => d.serial);
+  if (!serials.includes(serial)) {
+    if (serials.length >= row.max_devices) return failResp("Max devices reached");
+    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen, model, source) VALUES (?, ?, ?, ?, ?, ?)").bind(row.id, serial, now, now, model || null, "sigma").run();
+  } else {
+    await env.DB.prepare("UPDATE key_devices SET last_seen = ?, model = COALESCE(NULLIF(?, ''), model), source = COALESCE(NULLIF(?, ''), source) WHERE key_id = ? AND serial = ?").bind(now, model, "sigma", row.id, serial).run();
+  }
+  await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
+  const token = md5(`PUBG-${user_key}-${serial}${SIGMA_SUFFIX}`);
+  const EXP = fmtEXP(row.expiry_ts);
+  const dataOk = { token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now };
+  const innerOk = { status: true, token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now, code: 200, reason: "", data: dataOk };
+  return json({ status: true, token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now, code: 200, reason: "", fckyou: fckyouEnc(innerOk), data: dataOk });
+}
+
 // ---------------- Auth: login / register ----------------
 async function handleAuth(req, env) {
   if (!env.DB) return json({ ok: false, error: "DB binding nahi mila" }, 500);
@@ -664,6 +712,10 @@ export default {
       if (url.pathname === "/proconnect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleProConnect(req, env);
+      }
+      if (url.pathname === "/sigmaconnect") {
+        if (req.method !== "POST") return json({ status: false, reason: "POST required" });
+        return await handleSigmaConnect(req, env);
       }
       if (url.pathname === "/server" || url.pathname === "/api/verify") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
