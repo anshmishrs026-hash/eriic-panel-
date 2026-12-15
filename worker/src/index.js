@@ -429,7 +429,7 @@ async function handleVerify(req, env) {
 // Client token check: calcMD5("PUBG-<key>-<serial>-Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E") == token, and rng+30 > now.
 // Same handler serves first login AND launch re-verify (everify in APK), device source = "sigma".
 const SIGMA_SUFFIX = "-Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E";
-async function handleSigmaConnect(req, env) {
+async function handleSigmaConnect(req, env, source = "sigma") {
   let user_key = "", serial = "", model = "";
   const ct = req.headers.get("Content-Type") || "";
   if (ct.includes("application/x-www-form-urlencoded") || ct.includes("multipart/form-data")) {
@@ -460,9 +460,9 @@ async function handleSigmaConnect(req, env) {
   const serials = (devs.results || []).map((d) => d.serial);
   if (!serials.includes(serial)) {
     if (serials.length >= row.max_devices) return failResp("Max devices reached");
-    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen, model, source) VALUES (?, ?, ?, ?, ?, ?)").bind(row.id, serial, now, now, model || null, "sigma").run();
+    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen, model, source) VALUES (?, ?, ?, ?, ?, ?)").bind(row.id, serial, now, now, model || null, source).run();
   } else {
-    await env.DB.prepare("UPDATE key_devices SET last_seen = ?, model = COALESCE(NULLIF(?, ''), model), source = COALESCE(NULLIF(?, ''), source) WHERE key_id = ? AND serial = ?").bind(now, model, "sigma", row.id, serial).run();
+    await env.DB.prepare("UPDATE key_devices SET last_seen = ?, model = COALESCE(NULLIF(?, ''), model), source = COALESCE(NULLIF(?, ''), source) WHERE key_id = ? AND serial = ?").bind(now, model, source, row.id, serial).run();
   }
   await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
   const token = md5(`PUBG-${user_key}-${serial}${SIGMA_SUFFIX}`);
@@ -712,6 +712,10 @@ export default {
       if (url.pathname === "/proconnect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleProConnect(req, env);
+      }
+      if (url.pathname === "/xianconnect") {
+        if (req.method !== "POST") return json({ status: false, reason: "POST required" });
+        return await handleSigmaConnect(req, env, "xian");
       }
       if (url.pathname === "/sigmaconnect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
