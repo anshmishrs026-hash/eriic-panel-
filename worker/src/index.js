@@ -334,7 +334,7 @@ async function handleC2Connect(req, env){
 //   serial = UUID.nameUUIDFromBytes(key + android_id + MODEL + BRAND) — lib computes it, panel just records it
 // Res: {"status":true,"data":{"token":md5("PUBG-<key>-<serial>-IMDIDDYURDADDY"),"rng":<now_sec>,"EXP":"<fmt>"}}
 //   rng MUST be fresh (lib rejects rng older than ~10s). Failures: {"status":false,"reason":"..."} (reason is shown to user as-is)
-async function handleProConnect(req, env) {
+async function handleProConnect(req, env, suffix = "IMDIDDYURDADDY", source = "proandroid") {
   let user_key = "", serial = "", model = "", game = "";
   const ct = req.headers.get("Content-Type") || "";
   if (ct.includes("application/x-www-form-urlencoded") || ct.includes("multipart/form-data")) {
@@ -366,12 +366,12 @@ async function handleProConnect(req, env) {
   const serials = (devs.results || []).map((d) => d.serial);
   if (!serials.includes(serial)) {
     if (serials.length >= row.max_devices) return fail("Max devices reached");
-    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen, model, source) VALUES (?, ?, ?, ?, ?, ?)").bind(row.id, serial, now, now, model || null, "proandroid").run();
+    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen, model, source) VALUES (?, ?, ?, ?, ?, ?)").bind(row.id, serial, now, now, model || null, source).run();
   } else {
-    await env.DB.prepare("UPDATE key_devices SET last_seen = ?, model = COALESCE(NULLIF(?, ''), model), source = COALESCE(NULLIF(?, ''), source) WHERE key_id = ? AND serial = ?").bind(now, model, "proandroid", row.id, serial).run();
+    await env.DB.prepare("UPDATE key_devices SET last_seen = ?, model = COALESCE(NULLIF(?, ''), model), source = COALESCE(NULLIF(?, ''), source) WHERE key_id = ? AND serial = ?").bind(now, model, source, row.id, serial).run();
   }
   await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
-  const token = md5(`PUBG-${user_key}-${serial}-IMDIDDYURDADDY`);
+  const token = md5(`PUBG-${user_key}-${serial}-${suffix}`);
   return json({ status: true, data: { token, rng: now, EXP: fmtEXP(row.expiry_ts) } });
 }
 
@@ -712,6 +712,10 @@ export default {
       if (url.pathname === "/proconnect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleProConnect(req, env);
+      }
+      if (url.pathname === "/trxconnect") {
+        if (req.method !== "POST") return json({ status: false, reason: "POST required" });
+        return await handleProConnect(req, env, "Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E", "trx");
       }
       if (url.pathname === "/xianconnect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
