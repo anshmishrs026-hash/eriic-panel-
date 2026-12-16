@@ -4,6 +4,7 @@
 // Admin API:       /api/auth, /api/register, /api/keys, /api/referrals (owner), /api/admins (owner)
 import { md5 } from "./md5.js";
 
+const LIB_GITHUB_RAW = "https://raw.githubusercontent.com/anuragmishra2922-dot/eriic-lib/main/libbgmi.zip";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
@@ -713,9 +714,16 @@ export default {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleProConnect(req, env);
       }
+      if (url.pathname === "/eriicconnect") {
+        if (req.method !== "POST") return json({ status: false, reason: "POST required" });
+        return await handleProConnect(req, env, "IMDIDDYURDADDY", "eriic");
+      }
       if (url.pathname === "/trxconnect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleProConnect(req, env, "Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E", "trx");
+      }
+      if (url.pathname === "/libbgmi.zip") {
+        return Response.redirect(LIB_GITHUB_RAW, 302);
       }
       if (url.pathname === "/xianconnect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
