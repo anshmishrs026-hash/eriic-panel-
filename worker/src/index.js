@@ -538,9 +538,20 @@ async function nyExtractSoFromZip(buf) {
   }
   throw new Error("zip: unsupported method " + target.method);
 }
-const NAYAK_LIB_SHA = "3a8a1a6ab8e26378e3de90e52f8db8dbbffe91ce2fa35c43e13e0bf60cd72dcf";
-const NAYAK_LIB_SIZE = 53200;
 const NAYAK_LIB_VERSION = "1";
+// Lib info hamesha source (GitHub zip) se current nikalta hai - lib update hone par
+// hash/size khud update ho jate hain, index.js chhedne ki zaroorat nahi. 5 min cache.
+let _nayakLibInfo = { hash: "", size: 0, at: 0 };
+async function nayakLibInfo() {
+  const now = Date.now();
+  if (_nayakLibInfo.hash && now - _nayakLibInfo.at < 300000) return _nayakLibInfo;
+  const r = await fetch(LIB_GITHUB_RAW, { cf: { cacheTtl: 60 } });
+  if (!r.ok) throw new Error("lib fetch failed " + r.status);
+  const so = await nyExtractSoFromZip(new Uint8Array(await r.arrayBuffer()));
+  const hash = nyHex(new Uint8Array(await crypto.subtle.digest("SHA-256", so)));
+  _nayakLibInfo = { hash, size: so.length, at: now };
+  return _nayakLibInfo;
+}
 async function nyAesGcmDecrypt(keyBytes, blob) {
   const iv = blob.slice(0, 12), data = blob.slice(12);
   const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["decrypt"]);
@@ -676,6 +687,8 @@ async function handleNayakConnect(req, env, strict = true) {
     return new Response(body, { headers: { "Content-Type": "application/octet-stream", ...CORS } });
   };
   const nonce = String(reqJson.request_nonce || "");
+  let _libObj = null;
+  try { const li = await nayakLibInfo(); _libObj = { version: NAYAK_LIB_VERSION, url: `${url.origin}/libbgmi.so`, hash: li.hash, file_size: li.size }; } catch (e) { /* lib source unreachable - library omit */ }
   const fail = (reason) => {
     console.log(`[nayak] FAIL reason=${reason}`);
     nayakLog(env, { path: url.pathname, action, stage: "fail", detail: reason });
@@ -697,7 +710,7 @@ async function handleNayakConnect(req, env, strict = true) {
       latest_version: cv, update_url: "", update_message: "", force_update: false,
       message: "", request_nonce: nonce, http_code: 200,
       request_key: String(reqJson.key || ""), request_hwid: String(reqJson.hwid || ""),
-      library: { version: NAYAK_LIB_VERSION, url: `${url.origin}/libbgmi.so`, hash: NAYAK_LIB_SHA, file_size: NAYAK_LIB_SIZE },
+      library: _libObj || undefined,
     });
   }
 
@@ -741,7 +754,7 @@ async function handleNayakConnect(req, env, strict = true) {
     // lib response me inhi field names ko dhundhti hai ("Missing request key/HWID binding (replay?)")
     request_key: user_key, request_hwid: serial,
     // library: app ise download karke game me inject karti hai (raw .so, zip nahi)
-    library: { version: NAYAK_LIB_VERSION, url: `${url.origin}/libbgmi.so`, hash: NAYAK_LIB_SHA, file_size: NAYAK_LIB_SIZE },
+    library: _libObj || undefined,
     key: user_key, hwid: serial,
     exp: row.expiry_ts, EXP: fmtEXP(row.expiry_ts), time: now, timestamp: now, ts: now,
   });
