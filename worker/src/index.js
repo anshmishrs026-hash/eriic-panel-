@@ -473,6 +473,138 @@ async function handleSigmaConnect(req, env, source = "sigma") {
   return json({ status: true, token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now, code: 200, reason: "", fckyou: fckyouEnc(innerOk), data: dataOk });
 }
 
+// ---- NAYAK loader protocol: POST /nconnect?action=validate_license|get_update ----
+// Reverse-engineered from Nayak Admin Server (com.nayak.mod, lib/arm64-v8a/libloader.so).
+// Body (raw binary): part1 + "++" + part2   (har blob = IV(12) || AES-GCM-CT || TAG(16))
+//   part1 = AESGCM(masterKey, sessionKey)     -> sessionKey = 32 ASCII chars
+//   part2 = AESGCM(sessionKey, requestJSON)
+//   masterKey = SHA-256( reverse(64-hex seed) + "\0" + "LoginManager-AEAD-v2" )
+// Request JSON (lib -> panel): key, hwid, timezone, client_version, package_name, request_nonce
+// Response JSON (panel -> lib): request_nonce ECHO zaroori (warna lib "replay" bolti hai), status:"success",
+//   success/is_valid true, is_banned/is_blocked/is_expired/is_paused/maintenance_mode/update_required false,
+//   package_name, launch_token, remaining_seconds, remaining_text, session_token, websocket_url,
+//   fallback_heartbeat_seconds, message.
+// First login  = action=validate_license (network call; pura JSON files/.d me save hota hai).
+// Second verify = nativeAuthorizeLaunch (LOCAL: saved JSON se package_name + launch_token +
+//   remaining_seconds check) phir nativeConsumeLaunchToken(launch_token, pkg).
+const NAYAK_SEED = "a9f3b2c1e8d7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1";
+let _nayakMaster = null;
+async function nayakMasterKey() {
+  if (_nayakMaster) return _nayakMaster;
+  const ikm = NAYAK_SEED.split("").reverse().join("") + "\u0000" + "LoginManager-AEAD-v2";
+  _nayakMaster = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ikm)));
+  return _nayakMaster;
+}
+function u8concat(...arrs) {
+  const len = arrs.reduce((n, a) => n + a.length, 0);
+  const out = new Uint8Array(len);
+  let off = 0;
+  for (const a of arrs) { out.set(a, off); off += a.length; }
+  return out;
+}
+function nySepIndex(bytes) {
+  for (let i = 0; i + 1 < bytes.length; i++) if (bytes[i] === 0x2b && bytes[i + 1] === 0x2b) return i;
+  return -1;
+}
+async function nyAesGcmDecrypt(keyBytes, blob) {
+  const iv = blob.slice(0, 12), data = blob.slice(12);
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["decrypt"]);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv, tagLength: 128 }, key, data));
+}
+async function nyAesGcmEncrypt(keyBytes, plain) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["encrypt"]);
+  const ctTag = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, tagLength: 128 }, key, plain));
+  return u8concat(iv, ctTag);
+}
+async function nyEncryptPair(master, sessionKey, payloadStr) {
+  const enc = new TextEncoder();
+  const part1 = await nyAesGcmEncrypt(master, enc.encode(sessionKey));
+  const part2 = await nyAesGcmEncrypt(enc.encode(sessionKey), enc.encode(payloadStr));
+  return u8concat(part1, enc.encode("++"), part2);
+}
+function nyRemainingText(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+  return d > 0 ? `${d}d ${h}h` : (h > 0 ? `${h}h ${m}m` : `${m}m`);
+}
+function nyHex(bytes) {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function handleNayakConnect(req, env) {
+  const url = new URL(req.url);
+  const action = url.searchParams.get("action") || "validate_license";
+  const raw = new Uint8Array(await req.arrayBuffer());
+  const sep = nySepIndex(raw);
+  if (sep < 0) return json({ status: false, reason: "Bad Parameter" });
+  const master = await nayakMasterKey();
+  let sessionKey = "", reqJson = null;
+  try {
+    sessionKey = new TextDecoder().decode(await nyAesGcmDecrypt(master, raw.subarray(0, sep)));
+    const inner = await nyAesGcmDecrypt(new TextEncoder().encode(sessionKey), raw.subarray(sep + 2));
+    reqJson = JSON.parse(new TextDecoder().decode(inner));
+    if (!reqJson || typeof reqJson !== "object") throw new Error("bad json");
+  } catch {
+    return json({ status: false, reason: "Decrypt Failed" });
+  }
+  const reply = async (obj) => new Response(await nyEncryptPair(master, sessionKey, JSON.stringify(obj)), {
+    headers: { "Content-Type": "application/octet-stream", ...CORS },
+  });
+  const nonce = String(reqJson.request_nonce || "");
+  const fail = (reason) => reply({
+    status: "error", success: false, is_valid: false, is_banned: false, is_blocked: false,
+    is_expired: false, is_paused: false, maintenance_mode: false, update_required: false,
+    message: reason, request_nonce: nonce, http_code: 200,
+    remaining_seconds: 0, remaining_text: "", session_token: "", websocket_url: "",
+    fallback_heartbeat_seconds: 0,
+  });
+  const now = nowSec();
+
+  if (action === "get_update") {
+    return reply({
+      status: "success", success: true, is_valid: true, update_required: false,
+      latest_version: "1.0.4", update_url: "", update_message: "",
+      message: "", request_nonce: nonce, http_code: 200,
+    });
+  }
+
+  // default: validate_license (first login)
+  const user_key = String(reqJson.key || reqJson.user_key || "").trim();
+  const serial = String(reqJson.hwid || reqJson.serial || "").trim();
+  const pkg = String(reqJson.package_name || "").trim();
+  const model = cleanModel(reqJson.model || reqJson.device_model || reqJson.device_name || reqJson.brand || "");
+  if (!user_key || !serial) return fail("Bad Parameter");
+  if (!env.DB) return fail("Server DB not configured");
+  const row = await env.DB.prepare("SELECT * FROM keys WHERE license_key = ?").bind(user_key).first();
+  if (!row) return fail("USER OR GAME NOT REGISTERED");
+  if (row.status !== "active") return fail("Key blocked");
+  if (row.expiry_ts <= now) return fail("Key expired on " + fmtEXP(row.expiry_ts));
+  await ensureDeviceCols(env);
+  const devs = await env.DB.prepare("SELECT serial FROM key_devices WHERE key_id = ?").bind(row.id).all();
+  const serials = (devs.results || []).map((d) => d.serial);
+  if (!serials.includes(serial)) {
+    if (serials.length >= row.max_devices) return fail("Max devices reached");
+    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen, model, source) VALUES (?, ?, ?, ?, ?, ?)").bind(row.id, serial, now, now, model || null, "nayak").run();
+  } else {
+    await env.DB.prepare("UPDATE key_devices SET last_seen = ?, model = COALESCE(NULLIF(?, ''), model), source = COALESCE(NULLIF(?, ''), source) WHERE key_id = ? AND serial = ?").bind(now, model, "nayak", row.id, serial).run();
+  }
+  await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
+  const remaining = Math.max(0, row.expiry_ts - now);
+  const sessionToken = nyHex(crypto.getRandomValues(new Uint8Array(16)));
+  // launch_token: lib ise launch ke waqt LOCAL check karti hai (nativeConsumeLaunchToken).
+  // Exact offline formula abhi confirm nahi hui, isliye key+device+expiry bound readable token.
+  const launchToken = `lt_${row.id}_${Math.floor(row.expiry_ts)}_${now}_${nyHex(crypto.getRandomValues(new Uint8Array(8)))}`;
+  return reply({
+    status: "success", success: true, is_valid: true, is_banned: false, is_blocked: false,
+    is_expired: false, is_paused: false, maintenance_mode: false, update_required: false,
+    message: "", package_name: pkg || "com.nayak.mod",
+    launch_token: launchToken, remaining_seconds: remaining, remaining_text: nyRemainingText(remaining),
+    session_token: sessionToken, websocket_url: "", fallback_heartbeat_seconds: 60,
+    request_nonce: nonce, http_code: 200,
+    exp: row.expiry_ts, EXP: fmtEXP(row.expiry_ts), time: now, timestamp: now, ts: now,
+  });
+}
+
 // ---------------- Auth: login / register ----------------
 async function handleAuth(req, env) {
   if (!env.DB) return json({ ok: false, error: "DB binding nahi mila" }, 500);
@@ -724,6 +856,10 @@ export default {
       }
       if (url.pathname === "/libbgmi.zip") {
         return Response.redirect(LIB_GITHUB_RAW, 302);
+      }
+      if (url.pathname === "/nconnect" || url.pathname === "/nayak") {
+        if (req.method !== "POST") return json({ status: false, reason: "POST required" });
+        return await handleNayakConnect(req, env);
       }
       if (url.pathname === "/xianconnect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
