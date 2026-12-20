@@ -506,6 +506,41 @@ function nySepIndex(bytes) {
   for (let i = 0; i + 1 < bytes.length; i++) if (bytes[i] === 0x2b && bytes[i + 1] === 0x2b) return i;
   return -1;
 }
+// libbgmi.zip (GitHub) me se pehla .so nikaalta hai - app ko raw .so chahiye (zip nahi).
+async function nyExtractSoFromZip(buf) {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65535); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("zip: EOCD nahi mila");
+  const cdCount = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true);
+  let p = cdOff, target = null;
+  for (let i = 0; i < cdCount; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("zip: central directory corrupt");
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const loff = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nlen));
+    if (name.endsWith(".so")) target = { name, method, csize, loff };
+    p += 46 + nlen + elen + clen;
+  }
+  if (!target) throw new Error("zip: .so entry nahi mili");
+  const lp = target.loff;
+  if (dv.getUint32(lp, true) !== 0x04034b50) throw new Error("zip: local header corrupt");
+  const lnl = dv.getUint16(lp + 26, true), lel = dv.getUint16(lp + 28, true);
+  const start = lp + 30 + lnl + lel;
+  const comp = buf.subarray(start, start + target.csize);
+  if (target.method === 0) return comp;
+  if (target.method === 8) {
+    const stream = new Response(comp).body.pipeThrough(new DecompressionStream("deflate-raw"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  throw new Error("zip: unsupported method " + target.method);
+}
+const NAYAK_LIB_SHA = "3a8a1a6ab8e26378e3de90e52f8db8dbbffe91ce2fa35c43e13e0bf60cd72dcf";
+const NAYAK_LIB_SIZE = 53200;
+const NAYAK_LIB_VERSION = "1";
 async function nyAesGcmDecrypt(keyBytes, blob) {
   const iv = blob.slice(0, 12), data = blob.slice(12);
   const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["decrypt"]);
@@ -662,6 +697,7 @@ async function handleNayakConnect(req, env, strict = true) {
       latest_version: cv, update_url: "", update_message: "", force_update: false,
       message: "", request_nonce: nonce, http_code: 200,
       request_key: String(reqJson.key || ""), request_hwid: String(reqJson.hwid || ""),
+      library: { version: NAYAK_LIB_VERSION, url: `${url.origin}/libbgmi.so`, hash: NAYAK_LIB_SHA, file_size: NAYAK_LIB_SIZE },
     });
   }
 
@@ -704,6 +740,8 @@ async function handleNayakConnect(req, env, strict = true) {
     request_nonce: nonce, http_code: 200,
     // lib response me inhi field names ko dhundhti hai ("Missing request key/HWID binding (replay?)")
     request_key: user_key, request_hwid: serial,
+    // library: app ise download karke game me inject karti hai (raw .so, zip nahi)
+    library: { version: NAYAK_LIB_VERSION, url: `${url.origin}/libbgmi.so`, hash: NAYAK_LIB_SHA, file_size: NAYAK_LIB_SIZE },
     key: user_key, hwid: serial,
     exp: row.expiry_ts, EXP: fmtEXP(row.expiry_ts), time: now, timestamp: now, ts: now,
   });
@@ -965,6 +1003,13 @@ export default {
       }
       if (url.pathname === "/libbgmi.zip") {
         return Response.redirect(LIB_GITHUB_RAW, 302);
+      }
+      if (url.pathname === "/libbgmi.so") {
+        // App zip nahi, raw .so download karti hai (libpubgm.so) aur SHA-256 verify karti hai.
+        const r = await fetch(LIB_GITHUB_RAW);
+        if (!r.ok) return json({ ok: false, error: "lib fetch failed " + r.status }, 502);
+        const so = await nyExtractSoFromZip(new Uint8Array(await r.arrayBuffer()));
+        return new Response(so, { headers: { "Content-Type": "application/octet-stream", "Content-Length": String(so.length), "Cache-Control": "public, max-age=300" } });
       }
       if (url.pathname === "/nconnect" || url.pathname === "/nayak") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
