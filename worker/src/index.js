@@ -539,18 +539,26 @@ async function nyExtractSoFromZip(buf) {
   throw new Error("zip: unsupported method " + target.method);
 }
 const NAYAK_LIB_VERSION = "1";
+const NAYAK_APP_ID = "com.nayak.mod"; // libloader ca71c: response app_id == device-context app_id (self package) compare karta hai
+const NAYAK_LIB_FALLBACK = { hash: "3a8a1a6ab8e26378e3de90e52f8db8dbbffe91ce2fa35c43e13e0bf60cd72dcf", size: 53200 };
 // Lib info hamesha source (GitHub zip) se current nikalta hai - lib update hone par
 // hash/size khud update ho jate hain, index.js chhedne ki zaroorat nahi. 5 min cache.
+// Fail ho to fallback const (current eriic-lib libbgmi.zip ka .so) - taaki "library missing" na aaye.
 let _nayakLibInfo = { hash: "", size: 0, at: 0 };
 async function nayakLibInfo() {
   const now = Date.now();
   if (_nayakLibInfo.hash && now - _nayakLibInfo.at < 300000) return _nayakLibInfo;
-  const r = await fetch(LIB_GITHUB_RAW, { cf: { cacheTtl: 60 } });
-  if (!r.ok) throw new Error("lib fetch failed " + r.status);
-  const so = await nyExtractSoFromZip(new Uint8Array(await r.arrayBuffer()));
-  const hash = nyHex(new Uint8Array(await crypto.subtle.digest("SHA-256", so)));
-  _nayakLibInfo = { hash, size: so.length, at: now };
-  return _nayakLibInfo;
+  try {
+    const r = await fetch(LIB_GITHUB_RAW, { cf: { cacheTtl: 60 } });
+    if (!r.ok) throw new Error("lib fetch failed " + r.status);
+    const so = await nyExtractSoFromZip(new Uint8Array(await r.arrayBuffer()));
+    const hash = nyHex(new Uint8Array(await crypto.subtle.digest("SHA-256", so)));
+    _nayakLibInfo = { hash, size: so.length, at: now };
+    return _nayakLibInfo;
+  } catch (e) {
+    console.log("[nayak] lib info fetch failed, fallback use hoga: " + (e && e.message));
+    return { ...NAYAK_LIB_FALLBACK, at: 0 };
+  }
 }
 async function nyAesGcmDecrypt(keyBytes, blob) {
   const iv = blob.slice(0, 12), data = blob.slice(12);
@@ -687,17 +695,21 @@ async function handleNayakConnect(req, env, strict = true) {
     return new Response(body, { headers: { "Content-Type": "application/octet-stream", ...CORS } });
   };
   const nonce = String(reqJson.request_nonce || "");
+  const reqPkg = String(reqJson.package_name || "").trim();
+  const respPkg = reqPkg || NAYAK_APP_ID; // lib: parsed.package_name == request package (authorize me target, login me self)
   let _libObj = null;
-  try { const li = await nayakLibInfo(); _libObj = { version: NAYAK_LIB_VERSION, url: `${url.origin}/libbgmi.so`, hash: li.hash, file_size: li.size }; } catch (e) { /* lib source unreachable - library omit */ }
+  try { const li = await nayakLibInfo(); _libObj = { version: NAYAK_LIB_VERSION, url: `${url.origin}/libbgmi.so`, hash: li.hash, file_size: li.size }; } catch (e) { /* nayakLibInfo ab fallback deta hai, ye sirf safety */ }
   const fail = (reason) => {
     console.log(`[nayak] FAIL reason=${reason}`);
     nayakLog(env, { path: url.pathname, action, stage: "fail", detail: reason });
     return reply({
     status: "error", success: false, is_valid: false, is_banned: false, is_blocked: false,
     is_expired: false, is_paused: false, maintenance_mode: false, update_required: false,
+    app_id: NAYAK_APP_ID, package_name: respPkg,
     message: reason, request_nonce: nonce, http_code: 200,
+    request_key: String(reqJson.key || reqJson.user_key || ""), request_hwid: String(reqJson.hwid || reqJson.serial || ""),
     remaining_seconds: 0, remaining_text: "", session_token: "", websocket_url: "",
-    fallback_heartbeat_seconds: 0,
+    fallback_heartbeat_seconds: 60,
     });
   };
   const now = nowSec();
@@ -707,10 +719,16 @@ async function handleNayakConnect(req, env, strict = true) {
     const cv = String(reqJson.client_version || reqJson.version || reqJson.app_version || "13");
     return reply({
       status: "success", success: true, is_valid: true, update_required: false,
+      app_id: NAYAK_APP_ID, package_name: respPkg,
       latest_version: cv, update_url: "", update_message: "", force_update: false,
       message: "", request_nonce: nonce, http_code: 200,
       request_key: String(reqJson.key || ""), request_hwid: String(reqJson.hwid || ""),
-      library: _libObj || undefined,
+      key: String(reqJson.key || ""), hwid: String(reqJson.hwid || ""),
+      // library hamesha bhejo (fallback hash ke saath) - bina library ke app gate-2 par
+      // "Library is not available for this target app version" deta hai.
+      // NOTE: "apk"/"latest_apk_version" bilkul mat bhejo - Java unse update-required
+      // samajh kar patched APK ko official APK se replace karne lagta hai.
+      library: _libObj,
     });
   }
 
@@ -739,15 +757,20 @@ async function handleNayakConnect(req, env, strict = true) {
   await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
   const remaining = Math.max(0, row.expiry_ts - now);
   const sessionToken = nyHex(crypto.getRandomValues(new Uint8Array(16)));
-  // launch_token: lib ise launch ke waqt LOCAL check karti hai (nativeConsumeLaunchToken).
-  // Exact offline formula abhi confirm nahi hui, isliye key+device+expiry bound readable token.
-  const launchToken = `lt_${row.id}_${Math.floor(row.expiry_ts)}_${now}_${nyHex(crypto.getRandomValues(new Uint8Array(8)))}`;
+  // launch_token format (libloader.so reverse se confirm):
+  //  - nativeConsumeLaunchToken token length == 64 check karta hai, phir pending-token
+  //    vector me (token, package, expiry=now+8s) match dhundhta hai.
+  //  - vector entry nativeAuthorizeLaunch banata hai: wo SERVER token use nahi karta,
+  //    apna random 64-hex token bana kar store karta hai aur wahi Java ko bhejta hai.
+  // Isliye server token sirf format-safe rakho: 64-char hex (SHA-256 bound).
+  const launchToken = nyHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${user_key}|${serial}|${row.expiry_ts}|${nonce}|${sessionToken}`))));
   console.log(`[nayak] OK key=${user_key} remaining=${remaining}s launch_token=${launchToken}`);
   nayakLog(env, { path: url.pathname, action, stage: "ok", detail: `key=${user_key} hwid=${serial} remaining=${remaining} launch_token=${launchToken}` });
   return reply({
     status: "success", success: true, is_valid: true, is_banned: false, is_blocked: false,
     is_expired: false, is_paused: false, maintenance_mode: false, update_required: false,
-    message: "", package_name: pkg || "com.nayak.mod",
+    app_id: NAYAK_APP_ID,
+    message: "", package_name: pkg || NAYAK_APP_ID,
     launch_token: launchToken, remaining_seconds: remaining, remaining_text: nyRemainingText(remaining),
     session_token: sessionToken, websocket_url: "", fallback_heartbeat_seconds: 60,
     request_nonce: nonce, http_code: 200,
