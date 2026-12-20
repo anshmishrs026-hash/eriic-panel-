@@ -583,31 +583,48 @@ async function handleNayakConnect(req, env, strict = true) {
     const t2 = new TextDecoder().decode(raw.subarray(sep + 2));
     if (nyLooksB64(t1) && nyLooksB64(t2)) attempts.push({ b64: true, p1: nyB64urlDecode(t1), p2: nyB64urlDecode(t2) });
   } catch { /* ignore */ }
-  let lastErr = null;
+  let lastErr = null, matchLabel = "", skHex = "", sessionKeyBytes = null;
+  outer:
   for (const at of attempts) {
-    try {
-      const skBytes = await nyAesGcmDecrypt(master, at.p1);
-      const skStr = new TextDecoder().decode(skBytes);
-      const inner = await nyAesGcmDecrypt(new TextEncoder().encode(skStr), at.p2);
-      reqJson = JSON.parse(new TextDecoder().decode(inner));
-      if (!reqJson || typeof reqJson !== "object") throw new Error("bad json");
-      sessionKey = skStr; usedB64 = at.b64;
-      lastErr = null;
-      break;
-    } catch (e) { lastErr = e; }
+    // dono order try karo: (p1=master->key, p2=payload) aur swap
+    for (const swap of [false, true]) {
+      const first = swap ? at.p2 : at.p1, second = swap ? at.p1 : at.p2;
+      let skBytes;
+      try { skBytes = await nyAesGcmDecrypt(master, first); } catch (e) { lastErr = e; continue; }
+      const txt = new TextDecoder().decode(skBytes);
+      const keyCands = [["raw", skBytes]];
+      if (txt.length === 32) keyCands.push(["txt", new TextEncoder().encode(txt)]);
+      for (const [kn, k] of keyCands) {
+        try {
+          const inner = await nyAesGcmDecrypt(k, second);
+          const obj = JSON.parse(new TextDecoder().decode(inner));
+          if (!obj || typeof obj !== "object") throw new Error("bad json");
+          reqJson = obj; sessionKey = txt.length === 32 ? txt : ""; sessionKeyBytes = skBytes;
+          usedB64 = at.b64; matchLabel = `${at.b64 ? "b64" : "raw"}:${swap ? "swap" : "norm"}:${kn}`;
+          skHex = Array.from(skBytes, (x) => x.toString(16).padStart(2, "0")).join("");
+          lastErr = null;
+          break outer;
+        } catch (e) { lastErr = e; }
+      }
+    }
   }
   if (lastErr) {
-    console.log(`[nayak] decrypt FAILED: ${lastErr && lastErr.message}`);
-    await nayakLog(env, { path: url.pathname, action, bytes: raw.length, sep, stage: "decrypt_failed", detail: String(lastErr && lastErr.message) });
+    const hex = (u8, n = 48) => Array.from(u8.subarray(0, n), (x) => x.toString(16).padStart(2, "0")).join("");
+    let diag = `err=${lastErr && lastErr.message}; raw1=${hex(attempts[0].p1)}; raw2=${hex(attempts[0].p2)}`;
+    if (attempts[1]) diag += `; b641=${hex(attempts[1].p1)}; b642=${hex(attempts[1].p2)}`;
+    console.log(`[nayak] decrypt FAILED: ${diag}`);
+    await nayakLog(env, { path: url.pathname, action, bytes: raw.length, sep, stage: "decrypt_failed", detail: diag });
     if (!strict) return null; // unknown path fallback: kuch aur protocol ho sakta hai
     return json({ status: false, reason: "Decrypt Failed" });
   }
+  console.log(`[nayak] decrypted via ${matchLabel} sk=${skHex.slice(0, 16)}… request=${JSON.stringify(reqJson).slice(0, 200)}`);
   console.log(`[nayak] decrypted b64=${usedB64} request=${JSON.stringify(reqJson).slice(0, 300)}`);
   await nayakLog(env, { path: url.pathname, action, bytes: raw.length, sep, stage: "decrypted", detail: `b64=${usedB64} ` + JSON.stringify(reqJson) });
   const reply = async (obj) => {
     const enc = new TextEncoder();
-    const p1 = await nyAesGcmEncrypt(master, enc.encode(sessionKey));
-    const p2 = await nyAesGcmEncrypt(enc.encode(sessionKey), enc.encode(JSON.stringify(obj)));
+    const skBytes = sessionKeyBytes && sessionKeyBytes.length ? sessionKeyBytes : enc.encode(sessionKey);
+    const p1 = await nyAesGcmEncrypt(master, skBytes);
+    const p2 = await nyAesGcmEncrypt(skBytes, enc.encode(JSON.stringify(obj)));
     const body = usedB64 ? enc.encode(nyB64urlEncode(p1) + "++" + nyB64urlEncode(p2)) : u8concat(p1, enc.encode("++"), p2);
     return new Response(body, { headers: { "Content-Type": "application/octet-stream", ...CORS } });
   };
