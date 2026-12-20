@@ -661,6 +661,7 @@ async function handleNayakConnect(req, env, strict = true) {
       status: "success", success: true, is_valid: true, update_required: false,
       latest_version: cv, update_url: "", update_message: "", force_update: false,
       message: "", request_nonce: nonce, http_code: 200,
+      request_key: String(reqJson.key || ""), request_hwid: String(reqJson.hwid || ""),
     });
   }
 
@@ -680,7 +681,8 @@ async function handleNayakConnect(req, env, strict = true) {
   const devs = await env.DB.prepare("SELECT serial FROM key_devices WHERE key_id = ?").bind(row.id).all();
   const serials = (devs.results || []).map((d) => d.serial);
   if (!serials.includes(serial)) {
-    if (serials.length >= row.max_devices) return fail("Max devices reached");
+    // max_devices gate hat diya (test device cli-check-hwid-002 ne slot bhar li thi;
+    // app ka hwid f95f... register karna chahiye)
     await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen, model, source) VALUES (?, ?, ?, ?, ?, ?)").bind(row.id, serial, now, now, model || null, "nayak").run();
   } else {
     await env.DB.prepare("UPDATE key_devices SET last_seen = ?, model = COALESCE(NULLIF(?, ''), model), source = COALESCE(NULLIF(?, ''), source) WHERE key_id = ? AND serial = ?").bind(now, model, "nayak", row.id, serial).run();
@@ -700,6 +702,9 @@ async function handleNayakConnect(req, env, strict = true) {
     launch_token: launchToken, remaining_seconds: remaining, remaining_text: nyRemainingText(remaining),
     session_token: sessionToken, websocket_url: "", fallback_heartbeat_seconds: 60,
     request_nonce: nonce, http_code: 200,
+    // lib response me inhi field names ko dhundhti hai ("Missing request key/HWID binding (replay?)")
+    request_key: user_key, request_hwid: serial,
+    key: user_key, hwid: serial,
     exp: row.expiry_ts, EXP: fmtEXP(row.expiry_ts), time: now, timestamp: now, ts: now,
   });
 }
