@@ -531,13 +531,32 @@ function nyRemainingText(sec) {
 function nyHex(bytes) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
+// Debug logger (D1): har POST + nayak stages record karta hai, /nayak-log?token=<LOADER_KEY> se padho.
+async function nayakLog(env, entry) {
+  if (!env || !env.DB) return;
+  try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS nayak_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, path TEXT, action TEXT, bytes INTEGER, sep INTEGER, stage TEXT, detail TEXT)").run();
+    await env.DB.prepare("INSERT INTO nayak_logs (ts, path, action, bytes, sep, stage, detail) VALUES (?,?,?,?,?,?,?)")
+      .bind(nowSec(), String(entry.path || "").slice(0, 100), String(entry.action || "").slice(0, 60), entry.bytes || 0, entry.sep ?? -1, String(entry.stage || "").slice(0, 40), String(entry.detail || "").slice(0, 800)).run();
+  } catch (e) { console.log("[nayak-log] write failed: " + (e && e.message)); }
+}
+async function handleNayakLog(req, env, url) {
+  const token = url.searchParams.get("token") || req.headers.get("X-Loader-Key") || "";
+  if (!env.LOADER_KEY || token !== env.LOADER_KEY) return json({ ok: false, error: "Forbidden" }, 403);
+  if (!env.DB) return json({ ok: false, error: "No DB" }, 500);
+  try {
+    const { results } = await env.DB.prepare("SELECT * FROM nayak_logs ORDER BY id DESC LIMIT 80").all();
+    return json({ ok: true, logs: results || [] });
+  } catch (e) { return json({ ok: false, error: String(e && e.message) }, 500); }
+}
 async function handleNayakConnect(req, env, strict = true) {
   const url = new URL(req.url);
   const action = url.searchParams.get("action") || "validate_license";
   const raw = new Uint8Array(await req.arrayBuffer());
   const sep = nySepIndex(raw);
   console.log(`[nayak] action=${action} bytes=${raw.length} sep=${sep}`);
-  if (sep < 0) return json({ status: false, reason: "Bad Parameter" });
+  await nayakLog(env, { path: url.pathname, action, bytes: raw.length, sep, stage: "recv" });
+  if (sep < 0) { await nayakLog(env, { path: url.pathname, action, stage: "fail", detail: "no separator" }); return json({ status: false, reason: "Bad Parameter" }); }
   const master = await nayakMasterKey();
   let sessionKey = "", reqJson = null;
   try {
@@ -546,8 +565,10 @@ async function handleNayakConnect(req, env, strict = true) {
     reqJson = JSON.parse(new TextDecoder().decode(inner));
     if (!reqJson || typeof reqJson !== "object") throw new Error("bad json");
     console.log(`[nayak] decrypted sessionKey=${sessionKey.slice(0, 4)}… request=${JSON.stringify(reqJson).slice(0, 300)}`);
+    await nayakLog(env, { path: url.pathname, action, bytes: raw.length, sep, stage: "decrypted", detail: JSON.stringify(reqJson) });
   } catch (e) {
     console.log(`[nayak] decrypt FAILED: ${e && e.message}`);
+    await nayakLog(env, { path: url.pathname, action, bytes: raw.length, sep, stage: "decrypt_failed", detail: String(e && e.message) });
     if (!strict) return null; // unknown path fallback: kuch aur protocol ho sakta hai
     return json({ status: false, reason: "Decrypt Failed" });
   }
@@ -557,6 +578,7 @@ async function handleNayakConnect(req, env, strict = true) {
   const nonce = String(reqJson.request_nonce || "");
   const fail = (reason) => {
     console.log(`[nayak] FAIL reason=${reason}`);
+    nayakLog(env, { path: url.pathname, action, stage: "fail", detail: reason });
     return reply({
     status: "error", success: false, is_valid: false, is_banned: false, is_blocked: false,
     is_expired: false, is_paused: false, maintenance_mode: false, update_required: false,
@@ -603,6 +625,7 @@ async function handleNayakConnect(req, env, strict = true) {
   // Exact offline formula abhi confirm nahi hui, isliye key+device+expiry bound readable token.
   const launchToken = `lt_${row.id}_${Math.floor(row.expiry_ts)}_${now}_${nyHex(crypto.getRandomValues(new Uint8Array(8)))}`;
   console.log(`[nayak] OK key=${user_key} remaining=${remaining}s launch_token=${launchToken}`);
+  nayakLog(env, { path: url.pathname, action, stage: "ok", detail: `key=${user_key} hwid=${serial} remaining=${remaining} launch_token=${launchToken}` });
   return reply({
     status: "success", success: true, is_valid: true, is_banned: false, is_blocked: false,
     is_expired: false, is_paused: false, maintenance_mode: false, update_required: false,
@@ -843,6 +866,11 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     try {
       if (url.pathname === "/" || url.pathname === "/health") return json({ ok: true, service: "xsilent-key-panel", time: fmtEXP(nowSec()) });
+      if (url.pathname === "/nayak-log") return await handleNayakLog(req, env, url);
+      if (req.method === "POST" && !url.pathname.startsWith("/api/")) {
+        // Kaunse path pe kaunse loader aata hai - sirf debug table me record (koi side effect nahi)
+        await nayakLog(env, { path: url.pathname, action: url.searchParams.get("action") || "", bytes: Number(req.headers.get("content-length") || 0), stage: "post", detail: (req.headers.get("content-type") || "") + " ua=" + (req.headers.get("user-agent") || "") });
+      }
       if (url.pathname === "/c2connect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleC2Connect(req, env);
