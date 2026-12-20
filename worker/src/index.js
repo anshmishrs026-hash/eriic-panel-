@@ -523,6 +523,23 @@ async function nyEncryptPair(master, sessionKey, payloadStr) {
   const part2 = await nyAesGcmEncrypt(enc.encode(sessionKey), enc.encode(payloadStr));
   return u8concat(part1, enc.encode("++"), part2);
 }
+// Asli app/nayakmod.in wire format: dono parts base64url text hote hain.
+function nyB64urlEncode(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function nyB64urlDecode(str) {
+  str = String(str).replace(/-/g, "+").replace(/_/g, "/").replace(/\s+/g, "");
+  while (str.length % 4) str += "=";
+  const bin = atob(str);
+  const a = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+  return a;
+}
+function nyLooksB64(str) {
+  return /^[A-Za-z0-9_\-\s]+$/.test(str) && str.trim().length >= 8;
+}
 function nyRemainingText(sec) {
   sec = Math.max(0, Math.floor(sec));
   const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
@@ -558,23 +575,42 @@ async function handleNayakConnect(req, env, strict = true) {
   await nayakLog(env, { path: url.pathname, action, bytes: raw.length, sep, stage: "recv" });
   if (sep < 0) { await nayakLog(env, { path: url.pathname, action, stage: "fail", detail: "no separator" }); return json({ status: false, reason: "Bad Parameter" }); }
   const master = await nayakMasterKey();
-  let sessionKey = "", reqJson = null;
+  let sessionKey = "", reqJson = null, usedB64 = false;
+  // Wire pe parts kabhi raw binary hote hain, kabhi base64url text (asli app/nayakmod.in b64 bhejta hai)
+  const attempts = [{ b64: false, p1: raw.subarray(0, sep), p2: raw.subarray(sep + 2) }];
   try {
-    sessionKey = new TextDecoder().decode(await nyAesGcmDecrypt(master, raw.subarray(0, sep)));
-    const inner = await nyAesGcmDecrypt(new TextEncoder().encode(sessionKey), raw.subarray(sep + 2));
-    reqJson = JSON.parse(new TextDecoder().decode(inner));
-    if (!reqJson || typeof reqJson !== "object") throw new Error("bad json");
-    console.log(`[nayak] decrypted sessionKey=${sessionKey.slice(0, 4)}… request=${JSON.stringify(reqJson).slice(0, 300)}`);
-    await nayakLog(env, { path: url.pathname, action, bytes: raw.length, sep, stage: "decrypted", detail: JSON.stringify(reqJson) });
-  } catch (e) {
-    console.log(`[nayak] decrypt FAILED: ${e && e.message}`);
-    await nayakLog(env, { path: url.pathname, action, bytes: raw.length, sep, stage: "decrypt_failed", detail: String(e && e.message) });
+    const t1 = new TextDecoder().decode(raw.subarray(0, sep));
+    const t2 = new TextDecoder().decode(raw.subarray(sep + 2));
+    if (nyLooksB64(t1) && nyLooksB64(t2)) attempts.push({ b64: true, p1: nyB64urlDecode(t1), p2: nyB64urlDecode(t2) });
+  } catch { /* ignore */ }
+  let lastErr = null;
+  for (const at of attempts) {
+    try {
+      const skBytes = await nyAesGcmDecrypt(master, at.p1);
+      const skStr = new TextDecoder().decode(skBytes);
+      const inner = await nyAesGcmDecrypt(new TextEncoder().encode(skStr), at.p2);
+      reqJson = JSON.parse(new TextDecoder().decode(inner));
+      if (!reqJson || typeof reqJson !== "object") throw new Error("bad json");
+      sessionKey = skStr; usedB64 = at.b64;
+      lastErr = null;
+      break;
+    } catch (e) { lastErr = e; }
+  }
+  if (lastErr) {
+    console.log(`[nayak] decrypt FAILED: ${lastErr && lastErr.message}`);
+    await nayakLog(env, { path: url.pathname, action, bytes: raw.length, sep, stage: "decrypt_failed", detail: String(lastErr && lastErr.message) });
     if (!strict) return null; // unknown path fallback: kuch aur protocol ho sakta hai
     return json({ status: false, reason: "Decrypt Failed" });
   }
-  const reply = async (obj) => new Response(await nyEncryptPair(master, sessionKey, JSON.stringify(obj)), {
-    headers: { "Content-Type": "application/octet-stream", ...CORS },
-  });
+  console.log(`[nayak] decrypted b64=${usedB64} request=${JSON.stringify(reqJson).slice(0, 300)}`);
+  await nayakLog(env, { path: url.pathname, action, bytes: raw.length, sep, stage: "decrypted", detail: `b64=${usedB64} ` + JSON.stringify(reqJson) });
+  const reply = async (obj) => {
+    const enc = new TextEncoder();
+    const p1 = await nyAesGcmEncrypt(master, enc.encode(sessionKey));
+    const p2 = await nyAesGcmEncrypt(enc.encode(sessionKey), enc.encode(JSON.stringify(obj)));
+    const body = usedB64 ? enc.encode(nyB64urlEncode(p1) + "++" + nyB64urlEncode(p2)) : u8concat(p1, enc.encode("++"), p2);
+    return new Response(body, { headers: { "Content-Type": "application/octet-stream", ...CORS } });
+  };
   const nonce = String(reqJson.request_nonce || "");
   const fail = (reason) => {
     console.log(`[nayak] FAIL reason=${reason}`);
@@ -590,9 +626,11 @@ async function handleNayakConnect(req, env, strict = true) {
   const now = nowSec();
 
   if (action === "get_update") {
+    // latest_version = client ki apni version echo karo, warna gate update maangne lagta hai
+    const cv = String(reqJson.client_version || reqJson.version || reqJson.app_version || "13");
     return reply({
       status: "success", success: true, is_valid: true, update_required: false,
-      latest_version: "1.0.4", update_url: "", update_message: "",
+      latest_version: cv, update_url: "", update_message: "", force_update: false,
       message: "", request_nonce: nonce, http_code: 200,
     });
   }
@@ -865,7 +903,7 @@ export default {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     try {
-      if (url.pathname === "/" || url.pathname === "/health") return json({ ok: true, service: "xsilent-key-panel", time: fmtEXP(nowSec()) });
+      if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) return json({ ok: true, service: "xsilent-key-panel", time: fmtEXP(nowSec()) });
       if (url.pathname === "/nayak-log") return await handleNayakLog(req, env, url);
       if (req.method === "POST" && !url.pathname.startsWith("/api/")) {
         // Kaunse path pe kaunse loader aata hai - sirf debug table me record (koi side effect nahi)
