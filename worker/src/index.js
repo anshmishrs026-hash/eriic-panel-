@@ -531,11 +531,12 @@ function nyRemainingText(sec) {
 function nyHex(bytes) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function handleNayakConnect(req, env) {
+async function handleNayakConnect(req, env, strict = true) {
   const url = new URL(req.url);
   const action = url.searchParams.get("action") || "validate_license";
   const raw = new Uint8Array(await req.arrayBuffer());
   const sep = nySepIndex(raw);
+  console.log(`[nayak] action=${action} bytes=${raw.length} sep=${sep}`);
   if (sep < 0) return json({ status: false, reason: "Bad Parameter" });
   const master = await nayakMasterKey();
   let sessionKey = "", reqJson = null;
@@ -544,20 +545,26 @@ async function handleNayakConnect(req, env) {
     const inner = await nyAesGcmDecrypt(new TextEncoder().encode(sessionKey), raw.subarray(sep + 2));
     reqJson = JSON.parse(new TextDecoder().decode(inner));
     if (!reqJson || typeof reqJson !== "object") throw new Error("bad json");
-  } catch {
+    console.log(`[nayak] decrypted sessionKey=${sessionKey.slice(0, 4)}… request=${JSON.stringify(reqJson).slice(0, 300)}`);
+  } catch (e) {
+    console.log(`[nayak] decrypt FAILED: ${e && e.message}`);
+    if (!strict) return null; // unknown path fallback: kuch aur protocol ho sakta hai
     return json({ status: false, reason: "Decrypt Failed" });
   }
   const reply = async (obj) => new Response(await nyEncryptPair(master, sessionKey, JSON.stringify(obj)), {
     headers: { "Content-Type": "application/octet-stream", ...CORS },
   });
   const nonce = String(reqJson.request_nonce || "");
-  const fail = (reason) => reply({
+  const fail = (reason) => {
+    console.log(`[nayak] FAIL reason=${reason}`);
+    return reply({
     status: "error", success: false, is_valid: false, is_banned: false, is_blocked: false,
     is_expired: false, is_paused: false, maintenance_mode: false, update_required: false,
     message: reason, request_nonce: nonce, http_code: 200,
     remaining_seconds: 0, remaining_text: "", session_token: "", websocket_url: "",
     fallback_heartbeat_seconds: 0,
-  });
+    });
+  };
   const now = nowSec();
 
   if (action === "get_update") {
@@ -573,6 +580,7 @@ async function handleNayakConnect(req, env) {
   const serial = String(reqJson.hwid || reqJson.serial || "").trim();
   const pkg = String(reqJson.package_name || "").trim();
   const model = cleanModel(reqJson.model || reqJson.device_model || reqJson.device_name || reqJson.brand || "");
+  console.log(`[nayak] validate key=${user_key} hwid=${serial.slice(0, 12)}… pkg=${pkg}`);
   if (!user_key || !serial) return fail("Bad Parameter");
   if (!env.DB) return fail("Server DB not configured");
   const row = await env.DB.prepare("SELECT * FROM keys WHERE license_key = ?").bind(user_key).first();
@@ -594,6 +602,7 @@ async function handleNayakConnect(req, env) {
   // launch_token: lib ise launch ke waqt LOCAL check karti hai (nativeConsumeLaunchToken).
   // Exact offline formula abhi confirm nahi hui, isliye key+device+expiry bound readable token.
   const launchToken = `lt_${row.id}_${Math.floor(row.expiry_ts)}_${now}_${nyHex(crypto.getRandomValues(new Uint8Array(8)))}`;
+  console.log(`[nayak] OK key=${user_key} remaining=${remaining}s launch_token=${launchToken}`);
   return reply({
     status: "success", success: true, is_valid: true, is_banned: false, is_blocked: false,
     is_expired: false, is_paused: false, maintenance_mode: false, update_required: false,
@@ -874,6 +883,14 @@ export default {
         return await handleVerify(req, env);
       }
       if (url.pathname.startsWith("/api/")) return await handleAdmin(req, env, url);
+      // NAYAK fallback: unknown path pe bhi AEAD body aaye to try karo (part1 decrypt hui to handle ho jayega)
+      if (req.method === "POST") {
+        const probe = new Uint8Array(await req.clone().arrayBuffer());
+        if (nySepIndex(probe) >= 0) {
+          const nayakRes = await handleNayakConnect(req, env, false);
+          if (nayakRes) return nayakRes;
+        }
+      }
       return json({ ok: false, error: "Not found" }, 404);
     } catch (e) {
       return json({ ok: false, error: String(e && e.message || e) }, 500);
