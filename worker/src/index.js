@@ -521,7 +521,7 @@ async function nyEncryptPair(master, sessionKey, payloadStr) {
   const enc = new TextEncoder();
   const part1 = await nyAesGcmEncrypt(master, enc.encode(sessionKey));
   const part2 = await nyAesGcmEncrypt(enc.encode(sessionKey), enc.encode(payloadStr));
-  return u8concat(part1, enc.encode("++"), part2);
+  return u8concat(part1, enc.encode("+++"), part2); // lib exactly 3 pluses expect karti hai
 }
 // Asli app/nayakmod.in wire format: dono parts base64url text hote hain.
 function nyB64urlEncode(bytes) {
@@ -578,10 +578,22 @@ async function handleNayakConnect(req, env, strict = true) {
   let sessionKey = "", reqJson = null, usedB64 = false;
   // Wire pe parts kabhi raw binary hote hain, kabhi base64url text (asli app/nayakmod.in b64 bhejta hai)
   const attempts = [{ b64: false, p1: raw.subarray(0, sep), p2: raw.subarray(sep + 2) }];
+  // Text wire format: base64 me '+' data me bhi ho sakta hai, isliye har "++" run pe saare split try karo
   try {
-    const t1 = new TextDecoder().decode(raw.subarray(0, sep));
-    const t2 = new TextDecoder().decode(raw.subarray(sep + 2));
-    if (nyLooksB64(t1) && nyLooksB64(t2)) attempts.push({ b64: true, p1: nyB64urlDecode(t1), p2: nyB64urlDecode(t2) });
+    const text = new TextDecoder().decode(raw);
+    const isText = [...text].every((ch) => ch.charCodeAt(0) < 128) && /^[A-Za-z0-9+\/=\-_]+$/.test(text.replace(/\s+/g, ""));
+    if (isText) {
+      const clean = text.replace(/\s+/g, "");
+      for (let i = 0; i + 1 < clean.length; i++) {
+        if (clean[i] !== "+" || clean[i + 1] !== "+") continue;
+        let runEnd = i + 2;
+        while (runEnd < clean.length && clean[runEnd] === "+") runEnd++;
+        for (const [a, b] of [[i, runEnd], [i + 1, runEnd], [i, runEnd + 1], [i, i + 2]]) {
+          if (a <= 0 || b >= clean.length) continue;
+          try { attempts.push({ b64: true, p1: nyB64urlDecode(clean.slice(0, a)), p2: nyB64urlDecode(clean.slice(b)) }); } catch { /* skip */ }
+        }
+      }
+    }
   } catch { /* ignore */ }
   let lastErr = null, matchLabel = "", skHex = "", sessionKeyBytes = null;
   outer:
@@ -610,8 +622,8 @@ async function handleNayakConnect(req, env, strict = true) {
   }
   if (lastErr) {
     const hex = (u8, n = 48) => Array.from(u8.subarray(0, n), (x) => x.toString(16).padStart(2, "0")).join("");
-    let diag = `err=${lastErr && lastErr.message}; raw1=${hex(attempts[0].p1)}; raw2=${hex(attempts[0].p2)}`;
-    if (attempts[1]) diag += `; b641=${hex(attempts[1].p1)}; b642=${hex(attempts[1].p2)}`;
+    const full = Array.from(raw, (x) => x.toString(16).padStart(2, "0")).join("");
+    let diag = `err=${lastErr && lastErr.message}; body=${full}`;
     console.log(`[nayak] decrypt FAILED: ${diag}`);
     await nayakLog(env, { path: url.pathname, action, bytes: raw.length, sep, stage: "decrypt_failed", detail: diag });
     if (!strict) return null; // unknown path fallback: kuch aur protocol ho sakta hai
@@ -625,7 +637,7 @@ async function handleNayakConnect(req, env, strict = true) {
     const skBytes = sessionKeyBytes && sessionKeyBytes.length ? sessionKeyBytes : enc.encode(sessionKey);
     const p1 = await nyAesGcmEncrypt(master, skBytes);
     const p2 = await nyAesGcmEncrypt(skBytes, enc.encode(JSON.stringify(obj)));
-    const body = usedB64 ? enc.encode(nyB64urlEncode(p1) + "++" + nyB64urlEncode(p2)) : u8concat(p1, enc.encode("++"), p2);
+    const body = usedB64 ? enc.encode(nyB64urlEncode(p1) + "+++" + nyB64urlEncode(p2)) : u8concat(p1, enc.encode("+++"), p2);
     return new Response(body, { headers: { "Content-Type": "application/octet-stream", ...CORS } });
   };
   const nonce = String(reqJson.request_nonce || "");
