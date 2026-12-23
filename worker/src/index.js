@@ -342,8 +342,18 @@ async function handleC2Connect(req, env){
 // Inner fail: {status:false, reason:"USER BLOCKED|KEY EXPIRED|MAX DEVICE REACHED|USER OR GAME NOT REGISTERED|..."}
 const MARS_SUFFIX = "Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E";
 const MARS_PIN_DEFAULT = "sha256//yPEEcxf+ANfxqJczro9ya2J80xiyAXppUQ/KieiRG7s=";
+// Debug: /loader par aane wali har request D1 me record hoti hai (/debug-log-eriic se dekho).
+async function marsDebug(env, entry) {
+  if (!env || !env.DB) return;
+  try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS mars_debug (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, method TEXT, path TEXT, ctype TEXT, bytes INTEGER, body TEXT)").run();
+    await env.DB.prepare("INSERT INTO mars_debug (ts, method, path, ctype, bytes, body) VALUES (?,?,?,?,?,?)")
+      .bind(nowSec(), String(entry.method || "").slice(0, 10), String(entry.path || "").slice(0, 120), String(entry.ctype || "").slice(0, 80), entry.bytes || 0, String(entry.body || "").slice(0, 400)).run();
+  } catch (e) { console.log("[mars-debug] " + (e && e.message)); }
+}
 async function handleMarsConnect(req, env) {
   const bodyText = (await req.text()).trim();
+  await marsDebug(env, { method: req.method, path: new URL(req.url).pathname, ctype: req.headers.get("content-type") || "", bytes: bodyText.length, body: bodyText.slice(0, 300) });
   // Request ka format auto-detect: plain form (Mars/Xsilent style) ya double-AES+b64 (vvip guest style).
   // Response usi format me jaata hai jis format me request aayi.
   let mode = "plain";
@@ -1098,13 +1108,24 @@ export default {
       // POST -> Mars connect (encrypted license request)
       if (url.pathname === "/loader" || url.pathname.startsWith("/loader/")) {
         if (req.method === "GET") {
+          await marsDebug(env, { method: "GET", path: url.pathname, ctype: "", bytes: 0, body: "pin-fetch" });
           return new Response(env.MARS_PIN || MARS_PIN_DEFAULT, { headers: { "Content-Type": "text/plain", ...CORS } });
         }
         if (req.method === "POST") return await handleMarsConnect(req, env);
         return json({ status: false, reason: "POST required" });
       }
       if (url.pathname === "/keysvip.txt" && req.method === "GET") {
+        await marsDebug(env, { method: "GET", path: url.pathname, ctype: "", bytes: 0, body: "pin-fetch" });
         return new Response(env.MARS_PIN || MARS_PIN_DEFAULT, { headers: { "Content-Type": "text/plain", ...CORS } });
+      }
+      // Debug view: last 50 /loader requests (token optional; DEBUG_TOKEN env set ho to required)
+      if (url.pathname === "/debug-log-eriic") {
+        if (env.DEBUG_TOKEN && url.searchParams.get("token") !== env.DEBUG_TOKEN) return json({ ok: false, error: "Forbidden" }, 403);
+        if (!env.DB) return json({ ok: false, error: "No DB" }, 500);
+        try {
+          const { results } = await env.DB.prepare("SELECT * FROM mars_debug ORDER BY id DESC LIMIT 50").all();
+          return json({ ok: true, logs: results || [] });
+        } catch (e) { return json({ ok: false, error: String(e && e.message) }, 500); }
       }
       if (url.pathname === "/btconnect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
