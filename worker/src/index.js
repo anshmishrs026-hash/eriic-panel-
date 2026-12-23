@@ -374,7 +374,7 @@ const MARSBt_LIB_VERSION = "9.1";
 const MARSBt_LIB_SHA256 = "ee8abdc24c0c241aae8336360a77ab6c126cfdfbeab895ac317a89a70cb99cc8";
 const MARSBt_LIB_SIZE = 8885248;
 const MARSBt_LIB_ORIGINAL_URL = "https://battlegrounds-hub.online/MARSLOADER/Uploads/library/com.pubg.imobile/1797178731_0d0ab0d599bd1afd.so";
-const MARSBt_APK_SHA256 = "c029f3e58944e15e7c29b1c2840976fd5a2558ecc6b0ff1b1db004711aeaaace";
+const MARSBt_APK_SHA256 = "298fce7a6bcde3fb5c95fecb6b835976e9f506c356f0f37f931c44a9225c6715";
 async function handleMarsBtValidate(req, env) {
   let license_key = "", serial = "", model = "";
   const ct = req.headers.get("Content-Type") || "";
