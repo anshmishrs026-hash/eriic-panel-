@@ -329,6 +329,60 @@ async function handleC2Connect(req, env){
   return encResp({status:true, data:{token, rng:Date.now(), EXP, exp:row.expiry_ts, expiry:row.expiry_ts, device:String(row.max_devices||100), modname:"ERIIC", mod_status:"MOD STATUS - SAFE", credit:"ERIIC"}});
 }
 
+// ---- MARS Loader protocol: POST /Mars/connect ----
+// Req body: b64( AES128-CBC( b64( AES128-CBC( "game=PUBG&user_key=<KEY>&serial=<SER>" ) ) ) )
+//   key="FjQ0N6EtuitlFOsL" iv="boMQSYdRtzUP3isv" (same static key/iv as c2connect, libnative globals)
+// Lib pehle GET .../keysvip.txt karke trimmed response ko PINNEDPUBLICKEY banata hai,
+// isliye /keysvip.txt endpoint is worker ke cert ka pin deta hai (env MARS_PIN se override karo,
+// cert rotate ho to naya pin yahi update karna hai - APK dobara nahi banana padega).
+// Res body: b64( AES128-CBC( b64( innerJSON ) ) )
+// Inner success: {status:true, data:{token, rng:<now_sec>, EXP, URL, Mundo, VERSION, APK, CRC, GAME, NAME, Telegram, appCrc, AppSha}}
+//   token = md5("PUBG-<user_key>-<serial>-Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E")  (suffix lib me hardcoded hai)
+//   rng sec me hona chahiye (lib rng+30 > now check karti hai, ms chalega nahi style me galat hoga isliye sec hi bhejo)
+// Inner fail: {status:false, reason:"USER BLOCKED|KEY EXPIRED|MAX DEVICE REACHED|USER OR GAME NOT REGISTERED|..."}
+const MARS_SUFFIX = "Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E";
+const MARS_PIN_DEFAULT = "sha256//yPEEcxf+ANfxqJczro9ya2J80xiyAXppUQ/KieiRG7s=";
+async function handleMarsConnect(req, env) {
+  const bodyText = (await req.text()).trim();
+  async function encResp(obj) {
+    const innerB64 = b64encodeStd(new TextEncoder().encode(JSON.stringify(obj)));
+    const ct = await c2Crypt("encrypt", new TextEncoder().encode(innerB64));
+    return new Response(b64encodeStd(ct), { headers: { "Content-Type": "text/plain", ...CORS } });
+  }
+  const fail = async (reason) => encResp({ status: false, reason });
+  let plainForm = "";
+  try {
+    const layer1 = await c2Crypt("decrypt", b64decodeStd(bodyText));
+    const layer0 = await c2Crypt("decrypt", b64decodeStd(new TextDecoder().decode(layer1)));
+    plainForm = new TextDecoder().decode(layer0);
+  } catch (e) { return fail("Decrypt Failed"); }
+  const params = new URLSearchParams(plainForm);
+  const user_key = String(params.get("user_key") || "").trim();
+  const serial = String(params.get("serial") || "").trim();
+  const game = String(params.get("game") || "").trim();
+  if (game !== "PUBG") return fail("USER OR GAME NOT REGISTERED");
+  if (!user_key || !serial) return fail("Bad Parameter");
+  if (!env.DB) return fail("Server DB not configured");
+  const row = await env.DB.prepare("SELECT * FROM keys WHERE license_key = ?").bind(user_key).first();
+  if (!row) return fail("USER OR GAME NOT REGISTERED");
+  if (row.status !== "active") return fail("USER BLOCKED");
+  const now = nowSec();
+  if (row.expiry_ts <= now) return fail("KEY EXPIRED");
+  await ensureDeviceCols(env);
+  const devs = await env.DB.prepare("SELECT serial FROM key_devices WHERE key_id = ?").bind(row.id).all();
+  const serials = (devs.results || []).map((d) => d.serial);
+  if (!serials.includes(serial)) {
+    if (serials.length >= row.max_devices) return fail("MAX DEVICE REACHED");
+    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen, model, source) VALUES (?, ?, ?, ?, ?, ?)").bind(row.id, serial, now, now, null, "mars").run();
+  } else {
+    await env.DB.prepare("UPDATE key_devices SET last_seen = ?, model = COALESCE(NULLIF(?, ''), model), source = COALESCE(NULLIF(?, ''), source) WHERE key_id = ? AND serial = ?").bind(now, "", "mars", row.id, serial).run();
+  }
+  await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
+  const token = md5(`PUBG-${user_key}-${serial}-${MARS_SUFFIX}`);
+  const EXP = fmtEXP(row.expiry_ts);
+  return encResp({ status: true, data: { token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now, URL: "", Mundo: "", VERSION: "", APK: "", CRC: "", GAME: "", NAME: "ERIIC", Telegram: "https://t.me/eriic", appCrc: "", AppSha: "" } });
+}
+
 // ---------------- Loader verify (unchanged format) ----------------
 // ---- PRO ANDROID protocol: POST /proconnect (libplugin_manager native_Check) ----
 // Req: form game=PUBG&user_key=<KEY>&serial=<SER>  (plain, no encryption)
@@ -1020,6 +1074,13 @@ export default {
       if (url.pathname === "/c2connect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleC2Connect(req, env);
+      }
+      if (url.pathname === "/Mars/connect" || url.pathname === "/mars/connect") {
+        if (req.method !== "POST") return json({ status: false, reason: "POST required" });
+        return await handleMarsConnect(req, env);
+      }
+      if (url.pathname === "/keysvip.txt" && req.method === "GET") {
+        return new Response(env.MARS_PIN || MARS_PIN_DEFAULT, { headers: { "Content-Type": "text/plain", ...CORS } });
       }
       if (url.pathname === "/btconnect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
