@@ -366,6 +366,72 @@ async function trySessionFromHeader(encHeader) {
   return null;
 }
 
+// ---- Mars Bt (MetaNode) protocol: POST /marsbt/validate + GET /marsbt/update ----
+// validate req (form): license_key, serial/android_id/hwid, model, brand, timezone, sdk_key
+// validate res: {success:true,status:"success",message:"ok",expiry,exp,data:{expiry,exp}}
+// update res: {success:true,status:"success",library:{version,hash,url,file_size},apk:{version,hash,url,file_size}}
+const MARSBt_LIB_VERSION = "9.1";
+const MARSBt_LIB_SHA256 = "ee8abdc24c0c241aae8336360a77ab6c126cfdfbeab895ac317a89a70cb99cc8";
+const MARSBt_LIB_SIZE = 8885248;
+const MARSBt_LIB_ORIGINAL_URL = "https://battlegrounds-hub.online/MARSLOADER/Uploads/library/com.pubg.imobile/1797178731_0d0ab0d599bd1afd.so";
+const MARSBt_APK_SHA256 = "c029f3e58944e15e7c29b1c2840976fd5a2558ecc6b0ff1b1db004711aeaaace";
+async function handleMarsBtValidate(req, env) {
+  let license_key = "", serial = "", model = "";
+  const ct = req.headers.get("Content-Type") || "";
+  if (ct.includes("application/x-www-form-urlencoded") || ct.includes("multipart/form-data")) {
+    try {
+      const form = await req.formData();
+      license_key = String(form.get("license_key") || form.get("key") || form.get("user_key") || "").trim();
+      serial = String(form.get("serial") || form.get("android_id") || form.get("hwid") || "").trim();
+      model = cleanModel(form.get("model") || form.get("device_model") || "");
+    } catch { /* ignore */ }
+  } else {
+    try {
+      const body = await req.json();
+      license_key = String(body.license_key || body.key || body.user_key || "").trim();
+      serial = String(body.serial || body.android_id || body.hwid || "").trim();
+      model = cleanModel(body.model || body.device_model || "");
+    } catch { /* ignore */ }
+  }
+  const fail = (reason) => json({ success: false, status: "error", message: reason, reason });
+  if (!license_key || !serial) return fail("Bad Parameter");
+  if (!env.DB) return fail("Server DB not configured");
+  const row = await env.DB.prepare("SELECT * FROM keys WHERE license_key = ?").bind(license_key).first();
+  if (!row) return fail("Invalid key");
+  if (row.status !== "active") return fail("Key blocked");
+  const now = nowSec();
+  if (row.expiry_ts <= now) return fail("Key expired on " + fmtEXP(row.expiry_ts));
+  await ensureDeviceCols(env);
+  const devs = await env.DB.prepare("SELECT serial FROM key_devices WHERE key_id = ?").bind(row.id).all();
+  const serials = (devs.results || []).map((d) => d.serial);
+  if (!serials.includes(serial)) {
+    if (serials.length >= row.max_devices) return fail("Max devices reached");
+    await env.DB.prepare("INSERT INTO key_devices (key_id, serial, first_seen, last_seen, model, source) VALUES (?, ?, ?, ?, ?, ?)").bind(row.id, serial, now, now, model || null, "marsbt").run();
+  } else {
+    await env.DB.prepare("UPDATE key_devices SET last_seen = ?, model = COALESCE(NULLIF(?, ''), model), source = COALESCE(NULLIF(?, ''), source) WHERE key_id = ? AND serial = ?").bind(now, model, "marsbt", row.id, serial).run();
+  }
+  await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
+  const EXP = fmtEXP(row.expiry_ts);
+  return json({ success: true, status: "success", message: "ok", expiry: EXP, exp: row.expiry_ts, data: { expiry: EXP, exp: row.expiry_ts } });
+}
+function marsBtUpdateJson(pkg) {
+  // Original server (emu-verified): sirf com.pubg.imobile ke liye library deta hai (v9.1);
+  // loader package par apk info; baaki packages par error "No update information available".
+  if (pkg && pkg !== "com.pubg.imobile" && pkg !== "com.metanode.platform") {
+    return { success: false, status: "error", message: "No update information available" };
+  }
+  if (pkg === "com.pubg.imobile") {
+    return {
+      success: true, status: "success", message: "ok", apk: null,
+      library: { version: MARSBt_LIB_VERSION, hash: MARSBt_LIB_SHA256, url: MARSBt_LIB_ORIGINAL_URL, file_size: MARSBt_LIB_SIZE, game_status: "Safe" },
+    };
+  }
+  return {
+    success: true, status: "success", message: "ok", library: null,
+    apk: { version: "1.0", hash: MARSBt_APK_SHA256, url: "", file_size: 0 },
+  };
+}
+
 // ---- MARS Loader protocol: POST /Mars/connect ----
 // Req body: b64( AES128-CBC( b64( AES128-CBC( "game=PUBG&user_key=<KEY>&serial=<SER>" ) ) ) )
 //   key="FjQ0N6EtuitlFOsL" iv="boMQSYdRtzUP3isv" (same static key/iv as c2connect, libnative globals)
@@ -1252,6 +1318,19 @@ export default {
         }
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleSigmaConnect(req, env, "gamezone");
+      }
+      if (url.pathname === "/marsbt/validate") {
+        if (req.method !== "POST") return json({ success: false, status: "error", message: "POST required" });
+        return await handleMarsBtValidate(req, env);
+      }
+      if (url.pathname === "/marsbt/update") {
+        return json(marsBtUpdateJson(url.searchParams.get("package") || ""));
+      }
+      if (url.pathname === "/marsbt/lib") {
+        if (!MARSBt_LIB_ORIGINAL_URL) return json({ ok: false, error: "lib url not configured" }, 503);
+        const upstream = await fetch(MARSBt_LIB_ORIGINAL_URL);
+        if (!upstream.ok) return json({ ok: false, error: "upstream lib fetch failed " + upstream.status }, 502);
+        return new Response(upstream.body, { headers: { "Content-Type": "application/octet-stream", "Cache-Control": "public, max-age=300" } });
       }
       if (url.pathname === "/server" || url.pathname === "/api/verify") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
