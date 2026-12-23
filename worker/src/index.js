@@ -1079,6 +1079,16 @@ export default {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleMarsConnect(req, env);
       }
+      // Dual-purpose loader endpoint (patched Xsilent/Mars APK points yahan):
+      // GET  -> cert pin (lib ise PINNEDPUBLICKEY ke liye fetch karti hai)
+      // POST -> Mars connect (encrypted license request)
+      if (url.pathname === "/loader" || url.pathname.startsWith("/loader/")) {
+        if (req.method === "GET") {
+          return new Response(env.MARS_PIN || MARS_PIN_DEFAULT, { headers: { "Content-Type": "text/plain", ...CORS } });
+        }
+        if (req.method === "POST") return await handleMarsConnect(req, env);
+        return json({ status: false, reason: "POST required" });
+      }
       if (url.pathname === "/keysvip.txt" && req.method === "GET") {
         return new Response(env.MARS_PIN || MARS_PIN_DEFAULT, { headers: { "Content-Type": "text/plain", ...CORS } });
       }
