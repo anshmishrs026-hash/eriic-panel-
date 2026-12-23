@@ -343,17 +343,17 @@ async function handleC2Connect(req, env){
 const MARS_SUFFIX = "Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E";
 const MARS_PIN_DEFAULT = "sha256//yPEEcxf+ANfxqJczro9ya2J80xiyAXppUQ/KieiRG7s=";
 // Debug: /loader par aane wali har request D1 me record hoti hai (/debug-log-eriic se dekho).
-async function marsDebug(env, entry) {
+async function loaderDebug(env, entry) {
   if (!env || !env.DB) return;
   try {
-    await env.DB.prepare("CREATE TABLE IF NOT EXISTS mars_debug (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, method TEXT, path TEXT, ctype TEXT, bytes INTEGER, body TEXT)").run();
-    await env.DB.prepare("INSERT INTO mars_debug (ts, method, path, ctype, bytes, body) VALUES (?,?,?,?,?,?)")
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS loader_debug (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, method TEXT, path TEXT, ctype TEXT, bytes INTEGER, body TEXT)").run();
+    await env.DB.prepare("INSERT INTO loader_debug (ts, method, path, ctype, bytes, body) VALUES (?,?,?,?,?,?)")
       .bind(nowSec(), String(entry.method || "").slice(0, 10), String(entry.path || "").slice(0, 120), String(entry.ctype || "").slice(0, 80), entry.bytes || 0, String(entry.body || "").slice(0, 400)).run();
-  } catch (e) { console.log("[mars-debug] " + (e && e.message)); }
+  } catch (e) { console.log("[loader-debug] " + (e && e.message)); }
 }
 async function handleMarsConnect(req, env) {
   const bodyText = (await req.text()).trim();
-  await marsDebug(env, { method: req.method, path: new URL(req.url).pathname, ctype: req.headers.get("content-type") || "", bytes: bodyText.length, body: bodyText.slice(0, 300) });
+  await loaderDebug(env, { method: req.method, path: new URL(req.url).pathname + " [body]", ctype: req.headers.get("content-type") || "", bytes: bodyText.length, body: bodyText.slice(0, 300) });
   // Request ka format auto-detect: plain form (Mars/Xsilent style) ya double-AES+b64 (vvip guest style).
   // Response usi format me jaata hai jis format me request aayi.
   let mode = "plain";
@@ -378,7 +378,7 @@ async function handleMarsConnect(req, env) {
     }
     return json(obj);
   };
-  const fail = (reason) => reply({ status: false, reason });
+  const fail = (reason) => reply({ status: false, reason, fckyou: fckyouEnc({ status: false, reason, code: 0 }) });
   const params = new URLSearchParams(plainForm);
   const user_key = String(params.get("user_key") || "").trim();
   const serial = String(params.get("serial") || "").trim();
@@ -404,7 +404,9 @@ async function handleMarsConnect(req, env) {
   const token = md5(`PUBG-${user_key}-${serial}-${MARS_SUFFIX}`);
   const EXP = fmtEXP(row.expiry_ts);
   const fields = { token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now, URL: "", Mundo: "", VERSION: "", APK: "", CRC: "", GAME: "", NAME: "ERIIC", Telegram: "https://t.me/eriic", appCrc: "", AppSha: "" };
-  return reply({ status: true, ...fields, data: fields });
+  // Lib response ke andar nested JSON parse karti hai: outer["fckyou"] = base64(XOR(innerJSON,"Anil"))
+  const inner = { status: true, code: 200, reason: "", ...fields, data: fields };
+  return reply({ status: true, ...fields, fckyou: fckyouEnc(inner), data: fields });
 }
 
 // ---------------- Loader verify (unchanged format) ----------------
@@ -1088,6 +1090,10 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+    // Har request record karo (debug ke liye; /debug-log-eriic khud ko skip karta hai)
+    if (url.pathname !== "/debug-log-eriic") {
+      await loaderDebug(env, { method: req.method, path: url.pathname, ctype: req.headers.get("content-type") || "", bytes: Number(req.headers.get("content-length") || 0), body: "" });
+    }
     try {
       if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) return json({ ok: true, service: "xsilent-key-panel", time: fmtEXP(nowSec()) });
       if (url.pathname === "/nayak-log") return await handleNayakLog(req, env, url);
@@ -1108,14 +1114,12 @@ export default {
       // POST -> Mars connect (encrypted license request)
       if (url.pathname === "/loader" || url.pathname.startsWith("/loader/")) {
         if (req.method === "GET") {
-          await marsDebug(env, { method: "GET", path: url.pathname, ctype: "", bytes: 0, body: "pin-fetch" });
           return new Response(env.MARS_PIN || MARS_PIN_DEFAULT, { headers: { "Content-Type": "text/plain", ...CORS } });
         }
         if (req.method === "POST") return await handleMarsConnect(req, env);
         return json({ status: false, reason: "POST required" });
       }
       if (url.pathname === "/keysvip.txt" && req.method === "GET") {
-        await marsDebug(env, { method: "GET", path: url.pathname, ctype: "", bytes: 0, body: "pin-fetch" });
         return new Response(env.MARS_PIN || MARS_PIN_DEFAULT, { headers: { "Content-Type": "text/plain", ...CORS } });
       }
       // Debug view: last 50 /loader requests (token optional; DEBUG_TOKEN env set ho to required)
@@ -1123,7 +1127,8 @@ export default {
         if (env.DEBUG_TOKEN && url.searchParams.get("token") !== env.DEBUG_TOKEN) return json({ ok: false, error: "Forbidden" }, 403);
         if (!env.DB) return json({ ok: false, error: "No DB" }, 500);
         try {
-          const { results } = await env.DB.prepare("SELECT * FROM mars_debug ORDER BY id DESC LIMIT 50").all();
+          await env.DB.prepare("CREATE TABLE IF NOT EXISTS loader_debug (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, method TEXT, path TEXT, ctype TEXT, bytes INTEGER, body TEXT)").run();
+          const { results } = await env.DB.prepare("SELECT * FROM loader_debug ORDER BY id DESC LIMIT 80").all();
           return json({ ok: true, logs: results || [] });
         } catch (e) { return json({ ok: false, error: String(e && e.message) }, 500); }
       }
