@@ -344,18 +344,31 @@ const MARS_SUFFIX = "Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E";
 const MARS_PIN_DEFAULT = "sha256//yPEEcxf+ANfxqJczro9ya2J80xiyAXppUQ/KieiRG7s=";
 async function handleMarsConnect(req, env) {
   const bodyText = (await req.text()).trim();
-  async function encResp(obj) {
-    const innerB64 = b64encodeStd(new TextEncoder().encode(JSON.stringify(obj)));
-    const ct = await c2Crypt("encrypt", new TextEncoder().encode(innerB64));
-    return new Response(b64encodeStd(ct), { headers: { "Content-Type": "text/plain", ...CORS } });
-  }
-  const fail = async (reason) => encResp({ status: false, reason });
+  // Request ka format auto-detect: plain form (Mars/Xsilent style) ya double-AES+b64 (vvip guest style).
+  // Response usi format me jaata hai jis format me request aayi.
+  let mode = "plain";
   let plainForm = "";
-  try {
-    const layer1 = await c2Crypt("decrypt", b64decodeStd(bodyText));
-    const layer0 = await c2Crypt("decrypt", b64decodeStd(new TextDecoder().decode(layer1)));
-    plainForm = new TextDecoder().decode(layer0);
-  } catch (e) { return fail("Decrypt Failed"); }
+  if (bodyText.startsWith("game=") || bodyText.includes("user_key=")) {
+    plainForm = bodyText;
+  } else {
+    mode = "aes";
+    try {
+      const layer1 = await c2Crypt("decrypt", b64decodeStd(bodyText));
+      const layer0 = await c2Crypt("decrypt", b64decodeStd(new TextDecoder().decode(layer1)));
+      plainForm = new TextDecoder().decode(layer0);
+    } catch (e) {
+      return json({ status: false, reason: "Decrypt Failed" });
+    }
+  }
+  const reply = async (obj) => {
+    if (mode === "aes") {
+      const innerB64 = b64encodeStd(new TextEncoder().encode(JSON.stringify(obj)));
+      const ct = await c2Crypt("encrypt", new TextEncoder().encode(innerB64));
+      return new Response(b64encodeStd(ct), { headers: { "Content-Type": "text/plain", ...CORS } });
+    }
+    return json(obj);
+  };
+  const fail = (reason) => reply({ status: false, reason });
   const params = new URLSearchParams(plainForm);
   const user_key = String(params.get("user_key") || "").trim();
   const serial = String(params.get("serial") || "").trim();
@@ -380,7 +393,8 @@ async function handleMarsConnect(req, env) {
   await env.DB.prepare("UPDATE keys SET last_used_at = ? WHERE id = ?").bind(now, row.id).run();
   const token = md5(`PUBG-${user_key}-${serial}-${MARS_SUFFIX}`);
   const EXP = fmtEXP(row.expiry_ts);
-  return encResp({ status: true, data: { token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now, URL: "", Mundo: "", VERSION: "", APK: "", CRC: "", GAME: "", NAME: "ERIIC", Telegram: "https://t.me/eriic", appCrc: "", AppSha: "" } });
+  const fields = { token, rng: now, EXP, exp: row.expiry_ts, expiry: row.expiry_ts, time: now, timestamp: now, ts: now, URL: "", Mundo: "", VERSION: "", APK: "", CRC: "", GAME: "", NAME: "ERIIC", Telegram: "https://t.me/eriic", appCrc: "", AppSha: "" };
+  return reply({ status: true, ...fields, data: fields });
 }
 
 // ---------------- Loader verify (unchanged format) ----------------
