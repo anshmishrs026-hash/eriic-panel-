@@ -591,7 +591,8 @@ async function handleSigmaConnect(req, env, source = "sigma") {
       model = cleanModel(body.model || body.device_model || body.device_name || body.brand || "");
     } catch { /* ignore */ }
   }
-  if (env.LOADER_KEY && req.headers.get("X-Loader-Key") && req.headers.get("X-Loader-Key") !== env.LOADER_KEY) {
+  const _lk = req.headers.get("X-Loader-Key");
+  if (env.LOADER_KEY && _lk && _lk !== env.LOADER_KEY && _lk !== "Loader_Api_Secret") {
     return failResp("Forbidden");
   }
   if (!user_key || !serial) return failResp("Bad Parameter");
@@ -1234,6 +1235,23 @@ export default {
       if (url.pathname === "/sigmaconnect") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleSigmaConnect(req, env);
+      }
+      if (url.pathname === "/gzconnect") {
+        // GameZone (gLoader/BatLoader family): first login = Java POST form
+        // game=PUBG&user_key=<KEY>&serial=<SER>&nonce=<uuid>&ts=<sec>&epk=<b64 EC pub>
+        // header X-Loader-Key: Loader_Api_Secret ; token = md5("PUBG-<key>-<serial>-Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E")
+        // response plaintext JSON {status, data:{token,rng,EXP}} (+fckyou) — same as /sigmaconnect.
+        if (req.method === "GET") {
+          // Native second-login (everify) style GET (no key/serial in request): superset config JSON.
+          const _now = nowSec();
+          const _tok = md5(`PUBG---${"Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E"}`);
+          const _exp = fmtEXP(LIFETIME_TS);
+          const _data = { token: _tok, rng: _now, EXP: _exp, exp: LIFETIME_TS, expiry: LIFETIME_TS, time: _now, timestamp: _now, ts: _now, code: 470 };
+          const _inner = { status: true, code: 470, reason: "", token: _tok, rng: _now, EXP: _exp, exp: LIFETIME_TS, expiry: LIFETIME_TS, time: _now, timestamp: _now, ts: _now, data: _data };
+          return json({ status: true, code: 470, reason: "", token: _tok, rng: _now, EXP: _exp, exp: LIFETIME_TS, expiry: LIFETIME_TS, time: _now, timestamp: _now, ts: _now, fckyou: fckyouEnc(_inner), data: _data });
+        }
+        if (req.method !== "POST") return json({ status: false, reason: "POST required" });
+        return await handleSigmaConnect(req, env, "gamezone");
       }
       if (url.pathname === "/server" || url.pathname === "/api/verify") {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
