@@ -329,6 +329,43 @@ async function handleC2Connect(req, env){
   return encResp({status:true, data:{token, rng:Date.now(), EXP, exp:row.expiry_ts, expiry:row.expiry_ts, device:String(row.max_devices||100), modname:"ERIIC", mod_status:"MOD STATUS - SAFE", credit:"ERIIC"}});
 }
 
+// ---- generic AES helpers (Xsilent GCM protocol) ----
+async function aesCbcDecryptRaw(keyBytes, ivBytes, data) {
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-CBC" }, false, ["decrypt"]);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-CBC", iv: ivBytes }, key, data));
+}
+async function aesGcmDecryptRaw(keyBytes, ivBytes, ct, tag) {
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["decrypt"]);
+  const buf = new Uint8Array(ct.length + tag.length); buf.set(ct); buf.set(tag, ct.length);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: ivBytes, tagLength: 128 }, key, buf));
+}
+async function aesGcmEncryptRaw(keyBytes, ivBytes, plain) {
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["encrypt"]);
+  const out = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: ivBytes, tagLength: 128 }, key, plain));
+  return { ct: out.slice(0, out.length - 16), tag: out.slice(out.length - 16) };
+}
+// X-Enc-Key ko known static keys se kholne ki koshish -> "sessionKey:iv" (ASCII) ya null
+async function trySessionFromHeader(encHeader) {
+  if (!encHeader) return null;
+  let raw;
+  try { raw = b64decodeStd(encHeader); } catch { return null; }
+  const enc = new TextEncoder();
+  const cands = [
+    [enc.encode("FjQ0N6EtuitlFOsL"), enc.encode("boMQSYdRtzUP3isv")],
+    [enc.encode("boMQSYdRtzUP3isv"), enc.encode("FjQ0N6EtuitlFOsL")],
+    [enc.encode("FjQ0N6EtuitlFOsL"), new Uint8Array(16)],
+    [enc.encode("FjQ0N6EtuitlFOsL"), raw.slice(0, 16)],
+  ];
+  for (const [k, iv] of cands) {
+    try {
+      const out = await aesCbcDecryptRaw(k, iv, raw);
+      const txt = new TextDecoder().decode(out).replace(/\x00+$/, "");
+      if (/^[\x20-\x7e]{48,}$/.test(txt) && txt.includes(":")) return txt;
+    } catch (e) { /* next */ }
+  }
+  return null;
+}
+
 // ---- MARS Loader protocol: POST /Mars/connect ----
 // Req body: b64( AES128-CBC( b64( AES128-CBC( "game=PUBG&user_key=<KEY>&serial=<SER>" ) ) ) )
 //   key="FjQ0N6EtuitlFOsL" iv="boMQSYdRtzUP3isv" (same static key/iv as c2connect, libnative globals)
@@ -346,20 +383,44 @@ const MARS_PIN_DEFAULT = "sha256//yPEEcxf+ANfxqJczro9ya2J80xiyAXppUQ/KieiRG7s=";
 async function loaderDebug(env, entry) {
   if (!env || !env.DB) return;
   try {
-    await env.DB.prepare("CREATE TABLE IF NOT EXISTS loader_debug (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, method TEXT, path TEXT, ctype TEXT, bytes INTEGER, body TEXT)").run();
-    await env.DB.prepare("INSERT INTO loader_debug (ts, method, path, ctype, bytes, body) VALUES (?,?,?,?,?,?)")
-      .bind(nowSec(), String(entry.method || "").slice(0, 10), String(entry.path || "").slice(0, 120), String(entry.ctype || "").slice(0, 80), entry.bytes || 0, String(entry.body || "").slice(0, 400)).run();
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS loader_debug (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, method TEXT, path TEXT, ctype TEXT, bytes INTEGER, body TEXT, headers TEXT)").run();
+    try { await env.DB.prepare("ALTER TABLE loader_debug ADD COLUMN headers TEXT").run(); } catch (e) { /* already exists */ }
+    await env.DB.prepare("INSERT INTO loader_debug (ts, method, path, ctype, bytes, body, headers) VALUES (?,?,?,?,?,?,?)")
+      .bind(nowSec(), String(entry.method || "").slice(0, 10), String(entry.path || "").slice(0, 120), String(entry.ctype || "").slice(0, 80), entry.bytes || 0, String(entry.body || "").slice(0, 400), String(entry.headers || "").slice(0, 1200)).run();
   } catch (e) { console.log("[loader-debug] " + (e && e.message)); }
+}
+function hdrDump(req) {
+  const out = [];
+  for (const [k, v] of req.headers) {
+    if (/^(host|content-length|cf-|cdn-|x-forwarded|accept-encoding|connection|pragma|cache-control|sec-|upgrade|priority|postman)/i.test(k)) continue;
+    out.push(k + ": " + v);
+  }
+  return out.join("\n");
 }
 async function handleMarsConnect(req, env) {
   const bodyText = (await req.text()).trim();
-  await loaderDebug(env, { method: req.method, path: new URL(req.url).pathname + " [body]", ctype: req.headers.get("content-type") || "", bytes: bodyText.length, body: bodyText.slice(0, 300) });
+  await loaderDebug(env, { method: req.method, path: new URL(req.url).pathname + " [body]", ctype: req.headers.get("content-type") || "", bytes: bodyText.length, body: bodyText.slice(0, 300), headers: hdrDump(req) });
   // Request ka format auto-detect: plain form (Mars/Xsilent style) ya double-AES+b64 (vvip guest style).
   // Response usi format me jaata hai jis format me request aayi.
   let mode = "plain";
   let plainForm = "";
+  let gcm = null; // {key:Uint8Array, iv:Uint8Array} jab request AES-GCM + X-Enc-Key ho
   if (bodyText.startsWith("game=") || bodyText.includes("user_key=")) {
     plainForm = bodyText;
+  } else if (bodyText.includes(".")) {
+    const encHeader = req.headers.get("x-enc-key") || "";
+    const session = await trySessionFromHeader(encHeader);
+    if (!session) return json({ status: false, reason: "Session Key Unknown" });
+    const sp = session.split(":");
+    const dot = bodyText.indexOf(".");
+    try {
+      const pt = await aesGcmDecryptRaw(new TextEncoder().encode(sp[0]), new TextEncoder().encode(sp[1]), b64decodeStd(bodyText.slice(0, dot)), b64decodeStd(bodyText.slice(dot + 1)));
+      plainForm = new TextDecoder().decode(pt);
+      gcm = { key: new TextEncoder().encode(sp[0]), iv: new TextEncoder().encode(sp[1]) };
+      mode = "gcm";
+    } catch (e) {
+      return json({ status: false, reason: "GCM Decrypt Failed" });
+    }
   } else {
     mode = "aes";
     try {
@@ -371,6 +432,10 @@ async function handleMarsConnect(req, env) {
     }
   }
   const reply = async (obj) => {
+    if (mode === "gcm") {
+      const { ct, tag } = await aesGcmEncryptRaw(gcm.key, gcm.iv, new TextEncoder().encode(JSON.stringify(obj)));
+      return new Response(b64encodeStd(ct) + "." + b64encodeStd(tag), { headers: { "Content-Type": "text/plain", ...CORS } });
+    }
     if (mode === "aes") {
       const innerB64 = b64encodeStd(new TextEncoder().encode(JSON.stringify(obj)));
       const ct = await c2Crypt("encrypt", new TextEncoder().encode(innerB64));
@@ -1092,7 +1157,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     // Har request record karo (debug ke liye; /debug-log-eriic khud ko skip karta hai)
     if (url.pathname !== "/debug-log-eriic") {
-      await loaderDebug(env, { method: req.method, path: url.pathname, ctype: req.headers.get("content-type") || "", bytes: Number(req.headers.get("content-length") || 0), body: "" });
+      await loaderDebug(env, { method: req.method, path: url.pathname, ctype: req.headers.get("content-type") || "", bytes: Number(req.headers.get("content-length") || 0), body: "", headers: hdrDump(req) });
     }
     try {
       if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) return json({ ok: true, service: "xsilent-key-panel", time: fmtEXP(nowSec()) });
