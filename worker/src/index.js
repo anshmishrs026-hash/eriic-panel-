@@ -414,13 +414,28 @@ async function handleMarsBtValidate(req, env) {
   const EXP = fmtEXP(row.expiry_ts);
   return json({ success: true, status: "success", message: "ok", expiry: EXP, exp: row.expiry_ts, data: { expiry: EXP, exp: row.expiry_ts } });
 }
-function marsBtUpdateJson(pkg) {
+async function marsBtUpdateJson(pkg) {
   // Original server (emu-verified): sirf com.pubg.imobile ke liye library deta hai (v9.1);
   // loader package par apk info; baaki packages par error "No update information available".
+  // NOTE: runtime lib file original server par abhi 404 hai. Agar panel library JSON bhejta rahe
+  // to loader har launch par download try karke HTTP 404 toast dikhayega aur LAUNCH ruke-ga.
+  // Isliye pehle upstream file probe karte hain: file mile to library bhejo (auto-download hoga),
+  // na mile to no-library error bhejo - loader bina lib ke seedha launch kar deta hai (vanilla game).
+  // Original server par file wapas aate hi panel khud library dena shuru kar dega.
   if (pkg && pkg !== "com.pubg.imobile" && pkg !== "com.metanode.platform") {
     return { success: false, status: "error", message: "No update information available" };
   }
   if (pkg === "com.pubg.imobile") {
+    let libOk = false;
+    try {
+      const ctl = new AbortController();
+      const to = setTimeout(() => ctl.abort(), 8000);
+      const r = await fetch(MARSBt_LIB_ORIGINAL_URL, { headers: { Range: "bytes=0-0", "User-Agent": "Dalvik/2.1.0 (Linux; U; Android 13; Pixel 7)" }, signal: ctl.signal });
+      clearTimeout(to);
+      libOk = (r.status === 200 || r.status === 206);
+      try { if (r.body) await r.body.cancel(); } catch { /* ignore */ }
+    } catch { libOk = false; }
+    if (!libOk) return { success: false, status: "error", message: "No update information available" };
     return {
       success: true, status: "success", message: "ok", apk: null,
       library: { version: MARSBt_LIB_VERSION, hash: MARSBt_LIB_SHA256, url: MARSBt_LIB_ORIGINAL_URL, file_size: MARSBt_LIB_SIZE, game_status: "Safe" },
@@ -1324,7 +1339,7 @@ export default {
         return await handleMarsBtValidate(req, env);
       }
       if (url.pathname === "/marsbt/update") {
-        return json(marsBtUpdateJson(url.searchParams.get("package") || ""));
+        return json(await marsBtUpdateJson(url.searchParams.get("package") || ""));
       }
       if (url.pathname === "/marsbt/lib") {
         if (!MARSBt_LIB_ORIGINAL_URL) return json({ ok: false, error: "lib url not configured" }, 503);
