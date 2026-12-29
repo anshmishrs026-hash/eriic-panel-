@@ -1334,6 +1334,25 @@ export default {
         if (req.method !== "POST") return json({ status: false, reason: "POST required" });
         return await handleSigmaConnect(req, env, "gamezone");
       }
+      if (url.pathname === "/draco") {
+        // DRACO Loader (gLoader/BatLoader family, libvasanth.so) — dono logins yahi route:
+        // 1) Java FIRST login (LoginActivity.q): POST form game=PUBG&user_key=<KEY>&serial=<SER>
+        //    Content-Type: application/x-www-form-urlencoded (koi nonce/ts/epk/X-Loader-Key nahi).
+        //    Token = md5("PUBG-<key>-<serial>-Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E"), rng fresh sec me.
+        //    -> handleSigmaConnect hi sahi handler hai (source = "draco" device record ke liye).
+        // 2) Native SECOND login (isLoginCheck + manualMode, libvasanth.so):
+        //    GET, header X-Loader-Key: Loader_Api_Secret, koi param nahi.
+        //    Response PLAIN TEXT config lines hota hai; native pehli line atoi() karke 490 se compare karta hai,
+        //    match ho to native_session.bin marker ("1GOL") likh ke true return karta hai (ESP isi marker se gate hai).
+        //    Lines 2-5 downstream config hain (check.php URL+pin, hide URL+pin) — original hi rakhe hain
+        //    taaki baad ke native config fetches waise hi chalein jaise original server par chalte the.
+        if (req.method === "GET") {
+          const body = "490\nhttps://appsecure.sbs/gServer/api/check.php\nsha256/rKCQokzDLL8q/1nXQuX+FF8kI45AGpnv4tlFbIHp8qA=\nhttps://hide.ai-keys.xyz/get\nsha256/vOvJs77QhTzscg7QYcq3UqTszPKaGEYTRA6A7aGOg6E=\n";
+          return new Response(env.DRACO_NATIVE_TEXT || body, { headers: { "Content-Type": "text/plain", ...CORS } });
+        }
+        if (req.method !== "POST") return json({ status: false, reason: "POST required" });
+        return await handleSigmaConnect(req, env, "draco");
+      }
       if (url.pathname === "/marsbt/validate") {
         if (req.method !== "POST") return json({ success: false, status: "error", message: "POST required" });
         return await handleMarsBtValidate(req, env);
